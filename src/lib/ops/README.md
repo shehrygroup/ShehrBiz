@@ -3,7 +3,7 @@
 ## Production setup
 
 1. Configure host environment variables (see the repository [`.env.example`](../../../.env.example)):
-   - Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+   - Supabase: `NEXT_PUBLIC_SUPABASE_URL`; public key `NEXT_PUBLIC_SUPABASE_ANON_KEY` or fallback `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; server admin key `SUPABASE_SERVICE_ROLE_KEY` or fallback `SUPABASE_SECRET_KEY`
    - R2: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`; optionally `R2_ENDPOINT`
    - Gmail SMTP: `GMAIL_SMTP_USER`, `GMAIL_SMTP_APP_PASSWORD`; optionally `GMAIL_SMTP_FROM`
    - Google Drive: `GOOGLE_DRIVE_FOLDER_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`

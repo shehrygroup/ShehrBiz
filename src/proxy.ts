@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
+import { hasSupabaseEnv } from "@/lib/supabase/public-env";
 import {
   homePathForRole,
   isAdminPath,
@@ -10,11 +11,7 @@ import type { AppRole } from "@/lib/auth/roles";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const hasSupabaseEnv =
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim());
-
-  if (!hasSupabaseEnv) {
+  if (!hasSupabaseEnv()) {
     if (pathname === "/") {
       return NextResponse.redirect(new URL("/login", request.url));
     }

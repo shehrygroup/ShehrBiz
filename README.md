@@ -43,8 +43,8 @@ For an existing deployment, after migrations through `013` have been applied, ru
 | Variable | Required | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase publishable/anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side | Supabase service-role key; never expose to the browser |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase public key; the classic anon key takes precedence, with the Vercel publishable key as fallback |
+| `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY` | Server-side | Admin key; the classic service-role key takes precedence, with the Supabase secret key as fallback. Never expose to the browser |
 | `NEXT_PUBLIC_ADMIN_WHATSAPP` | No | WhatsApp destination shown by the admin digest |
 | `R2_ACCOUNT_ID` | For R2 | Cloudflare account ID |
 | `R2_ACCESS_KEY_ID` | For R2 | R2 access key |
