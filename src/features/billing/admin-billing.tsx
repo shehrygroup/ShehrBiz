@@ -268,7 +268,7 @@ function CompaniesTab() {
         <CompanyArchiveDialog
           company={archive}
           onClose={() => setArchive(null)}
-          onArchived={(_id) => {
+          onArchived={() => {
             setArchive(null);
             setExportTick((n) => n + 1);
             void load();

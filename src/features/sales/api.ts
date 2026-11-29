@@ -4,7 +4,7 @@ import {
 } from "@/lib/list-page";
 import { fetchBusinessDate } from "@/lib/riyadh-date";
 import { createClient } from "@/lib/supabase/client";
-import { lineMath, sortMethods, sumLines } from "./calc";
+import { lineMath, sortMethods } from "./calc";
 import type { DailySale, PaymentMethod, SaleLine, ShopRef } from "./types";
 
 const saleColumns = `
@@ -194,75 +194,21 @@ export async function saveDay(input: {
 
   const supabase = createClient();
   const lines = amountsToLines(input.amounts, input.methods);
-  const summed = sumLines(
-    lines.map((line) => ({
-      gross: line.gross_amount,
-      commission: line.commission_amount,
-      vat: line.commission_vat,
-      net: line.net_amount,
-    })),
-  );
-  const totals = {
-    total_gross: summed.gross,
-    total_commission: summed.commission,
-    total_commission_vat: summed.vat,
-    total_net: summed.net,
-  };
+  const { data: saleId, error } = await supabase.rpc("save_daily_sales_day", {
+    p_store_id: input.storeId,
+    p_sale_id: input.existingId ?? null,
+    p_breakdowns: lines,
+    p_lock: input.lock,
+  });
 
-  let saleId = input.existingId;
-
-  const saleDate = await currentSaleDate();
-
-  if (!saleId) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    const { data, error } = await supabase
-      .from("daily_sales")
-      .insert({
-        store_id: input.storeId,
-        sale_date: saleDate,
-        ...totals,
-        is_locked: false,
-        created_by: user?.id ?? null,
-      })
-      .select("id")
-      .single();
-
-    if (error) {
-      if (error.code === "23505") {
-        const existing = await getSale(input.storeId, saleDate);
-        if (!existing) throw error;
-        return { sale: existing, alreadyRecorded: true };
-      }
-      throw error;
+  if (error) {
+    if (!input.existingId && error.message.includes("daily_sale_already_recorded")) {
+      const existing = await getSale(input.storeId, await currentSaleDate());
+      if (existing) return { sale: existing, alreadyRecorded: true };
     }
-    saleId = data.id;
+    throw error;
   }
-
   if (!saleId) throw new Error("missing sale");
-
-  const { error: deleteError } = await supabase
-    .from("daily_sale_breakdowns")
-    .delete()
-    .eq("daily_sale_id", saleId);
-  if (deleteError) throw deleteError;
-
-  if (lines.length > 0) {
-    const { error: lineError } = await supabase.from("daily_sale_breakdowns").insert(
-      lines.map((line) => ({ ...line, daily_sale_id: saleId })),
-    );
-    if (lineError) throw lineError;
-  }
-
-  const { error: updateError } = await supabase
-    .from("daily_sales")
-    .update({
-      ...totals,
-      ...(input.lock ? { is_locked: true } : {}),
-    })
-    .eq("id", saleId);
-  if (updateError) throw updateError;
 
   const saved = await getSaleById(saleId);
   if (!saved) throw new Error("missing sale");

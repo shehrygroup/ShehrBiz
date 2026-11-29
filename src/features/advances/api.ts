@@ -1,5 +1,6 @@
 import { fetchBusinessDate } from "@/lib/riyadh-date";
 import { createClient } from "@/lib/supabase/client";
+import { isEmployeeApproved } from "@/features/employees/eligibility";
 import { ADVANCE_METHODS, type Advance, type AdvanceEmployee, type AdvanceMethod } from "./types";
 
 const columns = `
@@ -62,13 +63,15 @@ export async function listShopEmployees(storeId: string): Promise<AdvanceEmploye
   const supabase = createClient();
   const { data, error } = await supabase
     .from("employees")
-    .select("id, employee_code, name_en, name_ar")
+    .select("id, employee_code, name_en, name_ar, approval_status")
     .eq("store_id", storeId)
     .eq("employment_status", "active")
+    .eq("approval_status", "approved")
     .is("deleted_at", null)
     .order("name_en", { ascending: true });
   if (error) throw error;
-  return (data ?? []) as AdvanceEmployee[];
+  return (data ?? [])
+    .filter((employee) => isEmployeeApproved(employee.approval_status)) as AdvanceEmployee[];
 }
 
 export async function listAdvances(filter: { storeId?: string; employeeId?: string; date?: string }): Promise<Advance[]> {

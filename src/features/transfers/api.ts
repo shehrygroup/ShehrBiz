@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { isEmployeeApproved } from "@/features/employees/eligibility";
 import type { EmployeeTransfer, TransferEmployee, TransferShop } from "./types";
 
 const transferColumns = `
@@ -64,26 +65,30 @@ export async function listStoreEmployees(storeId: string): Promise<TransferEmplo
   const supabase = createClient();
   const { data, error } = await supabase
     .from("employees")
-    .select("id, employee_code, name_en, name_ar, store_id, employment_status")
+    .select("id, employee_code, name_en, name_ar, store_id, employment_status, approval_status")
     .eq("store_id", storeId)
+    .eq("approval_status", "approved")
     .in("employment_status", ["active", "inactive"])
     .is("deleted_at", null)
     .order("name_en", { ascending: true });
   if (error) throw error;
-  return (data ?? []) as TransferEmployee[];
+  return (data ?? [])
+    .filter((employee) => isEmployeeApproved(employee.approval_status)) as TransferEmployee[];
 }
 
 export async function listStatusEmployees(storeId: string): Promise<TransferEmployee[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("employees")
-    .select("id, employee_code, name_en, name_ar, store_id, employment_status")
+    .select("id, employee_code, name_en, name_ar, store_id, employment_status, approval_status")
     .eq("store_id", storeId)
+    .eq("approval_status", "approved")
     .in("employment_status", ["active", "inactive", "terminated"])
     .is("deleted_at", null)
     .order("name_en", { ascending: true });
   if (error) throw error;
-  return (data ?? []) as TransferEmployee[];
+  return (data ?? [])
+    .filter((employee) => isEmployeeApproved(employee.approval_status)) as TransferEmployee[];
 }
 
 export async function listTransfersForStore(storeId: string): Promise<EmployeeTransfer[]> {

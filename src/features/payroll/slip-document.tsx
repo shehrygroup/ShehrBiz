@@ -1,5 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
+/* eslint jsx-a11y/alt-text: "off" */
+
 const styles = StyleSheet.create({
   page: {
     paddingTop: 36,
@@ -142,7 +144,9 @@ export function SalarySlipDocument({
           <Text style={{ ...styles.watermarkText, opacity }}>{company}</Text>
         )}
         <View style={styles.header}>
-          {institution.logoSrc ? <Image src={institution.logoSrc} style={styles.logo} /> : null}
+          {institution.logoSrc ? (
+            <Image src={institution.logoSrc} style={styles.logo} />
+          ) : null}
           <View style={styles.headerText}>
             <Text style={styles.company}>{company}</Text>
             {institution.taxId ? <Text style={styles.meta}>VAT: {institution.taxId}</Text> : null}

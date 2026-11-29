@@ -275,7 +275,7 @@ export function StakeholdersScreen() {
         <StakeholderArchiveDialog
           stakeholder={archive}
           onClose={() => setArchive(null)}
-          onArchived={(_id) => {
+          onArchived={() => {
             setArchive(null);
             setExportTick((n) => n + 1);
             void load();

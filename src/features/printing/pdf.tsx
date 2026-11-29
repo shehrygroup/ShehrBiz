@@ -5,6 +5,8 @@ import type { InstitutionSettings } from "@/features/settings-system/types";
 import { fetchViewUrl } from "@/lib/r2/upload-client";
 import type { ExportTable } from "./types";
 
+/* eslint jsx-a11y/alt-text: "off" */
+
 const styles = StyleSheet.create({
   page: {
     paddingTop: 36,
@@ -130,7 +132,9 @@ function LetterheadDoc({
           <Text style={{ ...styles.watermarkText, opacity }}>{company}</Text>
         )}
         <View style={styles.header}>
-          {logoSrc ? <Image src={logoSrc} style={styles.logo} /> : null}
+          {logoSrc ? (
+            <Image src={logoSrc} style={styles.logo} />
+          ) : null}
           <View style={styles.headerText}>
             <Text style={styles.company}>{company}</Text>
             {institution?.tax_id ? (
