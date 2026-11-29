@@ -798,7 +798,7 @@ const en = {
     tabHealth: "Health",
     tabAutomation: "Automation",
     automationHint:
-      "Salary slips and the nightly digest email via Gmail when SMTP is set. Monthly backup uploads a JSON snapshot to Google Drive when credentials are set. Unattended: Vercel keep_alive + hourly schedule dispatcher (AUTOMATION_CRON_SECRET or CRON_SECRET).",
+      "Salary slips and the nightly digest email via Gmail when SMTP is set. Monthly backup uploads a JSON snapshot to Google Drive when credentials are set. Unattended: Vercel keep_alive + an external hourly schedule dispatcher (AUTOMATION_CRON_SECRET or CRON_SECRET).",
     automationEmpty: "No automation runs logged yet.",
     automationJob: "Job",
     automationStatus: "Status",
@@ -848,7 +848,7 @@ const en = {
     trashUsers: "Users",
     trashStakeholders: "Stakeholders",
     healthSubtitle:
-      "Trash counts, audit volume, and last keep-alive. Digest, backup, and slips use the hourly schedule dispatcher when hosted.",
+      "Trash counts, audit volume, and last keep-alive. Digest, backup, and slips use the external hourly schedule dispatcher when configured.",
     healthLoadError: "Could not load system health.",
     healthTrashTotal: "Items in trash",
     healthTrashHint: "Across employees, shops, vehicles, related entities, and users",
@@ -860,9 +860,9 @@ const en = {
     healthKeepAliveHint: "Vercel/host cron Sun & Wed ~07:00 KSA (set CRON_SECRET / AUTOMATION_CRON_SECRET). DB pg_cron is a backup ping.",
     healthKeepAliveStatus: "Last status: {status}",
     healthCronNote:
-      "Hosted crons: keep_alive twice weekly + hourly schedule (digest 23:00, backup day 1 @ 02:00, slips day 5 @ 09:00 KSA). See Automation logs. SMTP/Drive env still required for delivery.",
+      "Vercel keep_alive runs twice weekly; configure an external hourly dispatcher for digest (23:00), backup (day 1 @ 02:00), and slips (day 5 @ 09:00 KSA). See Automation logs. SMTP/Drive env still required for delivery.",
     healthDeferredNote:
-      "Hosted crons: keep_alive twice weekly + hourly schedule (digest 23:00, backup day 1 @ 02:00, slips day 5 @ 09:00 KSA). See Automation logs. SMTP/Drive env still required for delivery.",
+      "Vercel keep_alive runs twice weekly; configure an external hourly dispatcher for digest (23:00), backup (day 1 @ 02:00), and slips (day 5 @ 09:00 KSA). See Automation logs. SMTP/Drive env still required for delivery.",
     storageDatabase: "Database",
     storageFiles: "Files",
     storageUsed: "{used} of {limit}",

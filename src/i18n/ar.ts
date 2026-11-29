@@ -799,7 +799,7 @@ const ar: Dictionary = {
     tabHealth: "الصحة",
     tabAutomation: "الأتمتة",
     automationHint:
-      "تُرسل كشوف الرواتب والملخص الليلي عبر Gmail عند ضبط البريد. النسخ الشهري يرفع لقطة JSON إلى Google Drive عند ضبط الاعتمادات. غير المراقب: keep_alive على Vercel + مجدول كل ساعة (AUTOMATION_CRON_SECRET أو CRON_SECRET).",
+      "تُرسل كشوف الرواتب والملخص الليلي عبر Gmail عند ضبط البريد. النسخ الشهري يرفع لقطة JSON إلى Google Drive عند ضبط الاعتمادات. التشغيل التلقائي: keep_alive على Vercel + مجدول خارجي كل ساعة (AUTOMATION_CRON_SECRET أو CRON_SECRET).",
     automationEmpty: "لا توجد تشغيلات أتمتة مسجّلة بعد.",
     automationJob: "المهمة",
     automationStatus: "الحالة",
@@ -849,7 +849,7 @@ const ar: Dictionary = {
     trashUsers: "المستخدمون",
     trashStakeholders: "الشركاء",
     healthSubtitle:
-      "عدادات المحذوفات وحجم السجل وآخر إبقاء على الخدمة. الملخص والنسخ والكشوف عبر المجدول كل ساعة عند الاستضافة.",
+      "عدادات المحذوفات وحجم السجل وآخر إبقاء على الخدمة. الملخص والنسخ والكشوف عبر المجدول الخارجي كل ساعة عند ضبطه.",
     healthLoadError: "تعذر تحميل حالة النظام.",
     healthTrashTotal: "عناصر في المحذوفات",
     healthTrashHint: "عبر الموظفين والمحلات والمركبات والكيانات والمستخدمين",
@@ -861,9 +861,9 @@ const ar: Dictionary = {
     healthKeepAliveHint: "جدولة Vercel/المضيف الأحد والأربعاء ~07:00 بتوقيت الرياض (اضبط CRON_SECRET / AUTOMATION_CRON_SECRET). نبض pg_cron احتياطي.",
     healthKeepAliveStatus: "آخر حالة: {status}",
     healthCronNote:
-      "الجدولة المستضافة: keep_alive مرتين أسبوعياً + مجدول كل ساعة (ملخص 23:00، نسخ يوم 1 @ 02:00، كشوف يوم 5 @ 09:00 الرياض). راجع سجل الأتمتة. التسليم يحتاج SMTP/Drive.",
+      "يعمل keep_alive على Vercel مرتين أسبوعياً؛ اضبط مجدولاً خارجياً كل ساعة للملخص (23:00) والنسخ (اليوم 1 @ 02:00) والكشوف (اليوم 5 @ 09:00 بتوقيت الرياض). راجع سجل الأتمتة. التسليم يحتاج SMTP/Drive.",
     healthDeferredNote:
-      "الجدولة المستضافة: keep_alive مرتين أسبوعياً + مجدول كل ساعة (ملخص 23:00، نسخ يوم 1 @ 02:00، كشوف يوم 5 @ 09:00 الرياض). راجع سجل الأتمتة. التسليم يحتاج SMTP/Drive.",
+      "يعمل keep_alive على Vercel مرتين أسبوعياً؛ اضبط مجدولاً خارجياً كل ساعة للملخص (23:00) والنسخ (اليوم 1 @ 02:00) والكشوف (اليوم 5 @ 09:00 بتوقيت الرياض). راجع سجل الأتمتة. التسليم يحتاج SMTP/Drive.",
     storageDatabase: "قاعدة البيانات",
     storageFiles: "الملفات",
     storageUsed: "{used} من {limit}",

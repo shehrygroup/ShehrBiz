@@ -15,7 +15,7 @@ import {
  * - POST/GET `/api/admin/automation/cron`
  * - POST/GET `/api/cron/ops` (Vercel Cron path)
  *
- * Auth: Authorization Bearer / x-cron-secret / ?secret=
+ * Auth: Authorization Bearer / x-cron-secret
  * Secret: AUTOMATION_CRON_SECRET or CRON_SECRET
  * Job: keep_alive | schedule | monthly_drive_backup | salary_slip_email | nightly_digest
  */
@@ -51,29 +51,48 @@ export async function handleCronOpsRequest(request: Request): Promise<NextRespon
     }
   }
 
-  const queryJob = new URL(request.url).searchParams.get("job")?.trim();
-  const explicitJob = queryJob || bodyJob;
-  if (explicitJob && !CRON_JOBS.includes(explicitJob as CronJobName)) {
+  const queryJob = new URL(request.url).searchParams.get("job")?.trim() ?? null;
+  if (queryJob !== null && !CRON_JOBS.includes(queryJob as CronJobName)) {
     return NextResponse.json(
       { error: `Unknown job. Use one of: ${CRON_JOBS.join(", ")}` },
       { status: 400 },
     );
   }
+  if (bodyJob !== null && !CRON_JOBS.includes(bodyJob as CronJobName)) {
+    return NextResponse.json(
+      { error: `Unknown job. Use one of: ${CRON_JOBS.join(", ")}` },
+      { status: 400 },
+    );
+  }
+  if (queryJob !== null && bodyJob !== null && queryJob !== bodyJob) {
+    return NextResponse.json(
+      { error: "Conflicting job selection in query and request body." },
+      { status: 400 },
+    );
+  }
 
   const requested = resolveCronJob(request, bodyJob);
-  const result = await runCronJob(requested);
-  const statusCode = result.status === "error" || result.status === "failed" ? 500 : 200;
+  try {
+    const result = await runCronJob(requested);
+    const statusCode = result.status === "error" || result.status === "failed" ? 500 : 200;
 
-  return NextResponse.json(
-    {
-      ok: result.status === "ok" || result.status === "partial" || result.status === "skipped",
-      job: result.job,
-      status: result.status,
-      detail: result.logged
-        ? result.detail
-        : `${result.detail} The run was not saved to the log${result.logError ? `: ${result.logError}` : "."}`,
-      ...result.extra,
-    },
-    { status: statusCode },
-  );
+    return NextResponse.json(
+      {
+        ok: result.status === "ok" || result.status === "partial" || result.status === "skipped",
+        job: result.job,
+        status: result.status,
+        detail: result.logged
+          ? result.detail
+          : `${result.detail} The run was not saved to the log${result.logError ? `: ${result.logError}` : "."}`,
+        ...result.extra,
+      },
+      { status: statusCode },
+    );
+  } catch (error) {
+    console.error("Cron job execution failed.", { job: requested, error });
+    return NextResponse.json(
+      { error: "Cron job failed." },
+      { status: 500 },
+    );
+  }
 }

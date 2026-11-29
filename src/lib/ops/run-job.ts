@@ -6,6 +6,8 @@ import { runNightlyDigestJob } from "@/lib/ops/nightly-digest";
 import { runSalarySlipEmailJob } from "@/lib/ops/salary-slip-email";
 import { runScheduleDispatcher } from "@/lib/ops/schedule-dispatcher";
 
+export { authorizeCronRequest, cronSecret } from "@/lib/ops/cron-auth";
+
 export type CronJobName =
   | "keep_alive"
   | "schedule"
@@ -81,39 +83,6 @@ export async function runCronJob(job: CronJobName): Promise<RunJobResult> {
     logged: logged.ok,
     logError: logged.ok ? undefined : logged.error,
   };
-}
-
-/** Plan name first; `CRON_SECRET` kept for Vercel Cron compatibility. */
-export function cronSecret(): string | null {
-  return (
-    process.env.AUTOMATION_CRON_SECRET?.trim() ||
-    process.env.CRON_SECRET?.trim() ||
-    null
-  );
-}
-
-export function authorizeCronRequest(request: Request): boolean {
-  const secret = cronSecret();
-  if (!secret) return false;
-
-  const headerSecret = request.headers.get("x-cron-secret")?.trim();
-  if (headerSecret && headerSecret === secret) return true;
-
-  const auth = request.headers.get("authorization");
-  if (auth?.toLowerCase().startsWith("bearer ")) {
-    const token = auth.slice(7).trim();
-    if (token === secret) return true;
-  }
-
-  try {
-    const url = new URL(request.url);
-    const querySecret = url.searchParams.get("secret")?.trim();
-    if (querySecret && querySecret === secret) return true;
-  } catch {
-    /* ignore */
-  }
-
-  return false;
 }
 
 export function resolveCronJob(request: Request, bodyJob?: string | null): CronJobName {
