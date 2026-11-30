@@ -16,10 +16,20 @@ export function classifyAuthError(error: {
     return "emailNotConfirmed";
   }
   if (
+    code === "invalid_credentials" ||
+    code === "invalid_grant" ||
+    code === "user_not_found" ||
+    message.includes("invalid login credentials")
+  ) {
+    return "invalid";
+  }
+  if (
     message.includes("failed to fetch") ||
     message.includes("network") ||
     message.includes("fetch") ||
-    message.includes("load failed")
+    message.includes("load failed") ||
+    message.includes("timed out") ||
+    message.includes("timeout")
   ) {
     return "network";
   }

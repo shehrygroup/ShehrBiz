@@ -21,6 +21,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inactiveFromRedirect = searchParams.get("error") === "inactive";
+  const profileFromRedirect = searchParams.get("error") === "profile";
   const rememberedEmail = useSyncExternalStore(
     subscribeRememberedEmail,
     getRememberedEmail,
@@ -32,7 +33,7 @@ export function LoginForm() {
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<LoginError | null>(
-    inactiveFromRedirect ? "inactive" : null,
+    inactiveFromRedirect ? "inactive" : profileFromRedirect ? "profile" : null,
   );
   const [loading, setLoading] = useState(false);
   const [shake, setShake] = useState(false);
@@ -49,6 +50,13 @@ export function LoginForm() {
 
     const trimmed = email.trim();
 
+    if (!trimmed || !password) {
+      setError("invalid");
+      setLoading(false);
+      triggerShake();
+      return;
+    }
+
     writeRememberedEmail(rememberMe ? trimmed : null);
 
     try {
@@ -58,7 +66,7 @@ export function LoginForm() {
         password,
       });
 
-      if (signError || !data.user) {
+      if (signError || !data.user || !data.session) {
         setError(classifyAuthError(signError ?? {}));
         setLoading(false);
         triggerShake();
@@ -82,6 +90,14 @@ export function LoginForm() {
       if (!profile?.is_active || profile.deleted_at) {
         await supabase.auth.signOut();
         setError("inactive");
+        setLoading(false);
+        triggerShake();
+        return;
+      }
+
+      if (profile.role !== "admin" && profile.role !== "store_user") {
+        await supabase.auth.signOut();
+        setError("profile");
         setLoading(false);
         triggerShake();
         return;
