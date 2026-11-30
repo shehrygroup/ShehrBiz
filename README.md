@@ -45,6 +45,7 @@ For an existing deployment, after migrations through `013` have been applied, ru
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase public key; the classic anon key takes precedence, with the Vercel publishable key as fallback |
 | `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY` | Server-side | Admin key; the classic service-role key takes precedence, with the Supabase secret key as fallback. Never expose to the browser |
+| `DATABASE_URL` | No | Optional direct PostgreSQL connection for database tools. Replace `YOUR_DATABASE_PASSWORD` with the database password and percent-encode any special characters in it. Keep this value private; application requests use the Supabase URL and API keys above |
 | `NEXT_PUBLIC_ADMIN_WHATSAPP` | No | WhatsApp destination shown by the admin digest |
 | `R2_ACCOUNT_ID` | For R2 | Cloudflare account ID |
 | `R2_ACCESS_KEY_ID` | For R2 | R2 access key |
@@ -61,6 +62,14 @@ For an existing deployment, after migrations through `013` have been applied, ru
 | `CRON_SECRET` | For Vercel Cron | Vercel-compatible secret; used when `AUTOMATION_CRON_SECRET` is unset |
 
 Email and Drive features report a clear skipped status when their optional integrations are not configured.
+
+### Optional Supabase Agent Skills
+
+To install Supabase instructions and resources for supported AI coding agents, run:
+
+```bash
+npx skills add supabase/agent-skills
+```
 
 ## Test, lint, type-check, and build
 
