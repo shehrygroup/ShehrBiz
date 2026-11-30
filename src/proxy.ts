@@ -41,15 +41,30 @@ export async function proxy(request: NextRequest) {
     return getResponse();
   }
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("user_profiles")
     .select("role, is_active, deleted_at")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!profile || !profile.is_active || profile.deleted_at) {
+  if (profileError) {
+    await supabase.auth.signOut();
+    return redirectWithSession(request, getResponse(), "/login", "profile");
+  }
+
+  if (!profile) {
+    await supabase.auth.signOut();
+    return redirectWithSession(request, getResponse(), "/login", "profile");
+  }
+
+  if (!profile.is_active || profile.deleted_at) {
     await supabase.auth.signOut();
     return redirectWithSession(request, getResponse(), "/login", "inactive");
+  }
+
+  if (profile.role !== "admin" && profile.role !== "store_user") {
+    await supabase.auth.signOut();
+    return redirectWithSession(request, getResponse(), "/login", "profile");
   }
 
   const role = profile.role as AppRole;
