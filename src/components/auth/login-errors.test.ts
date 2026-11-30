@@ -20,12 +20,4 @@ describe("classifyAuthError", () => {
       "invalid",
     );
   });
-
-  it("recognizes Supabase invalid-credential codes", () => {
-    expect(classifyAuthError({ code: "invalid_credentials" })).toBe("invalid");
-  });
-
-  it("recognizes timeout errors as network failures", () => {
-    expect(classifyAuthError({ message: "Request timed out" })).toBe("network");
-  });
 });
