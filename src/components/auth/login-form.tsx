@@ -8,35 +8,13 @@ import type { AppRole } from "@/lib/auth/roles";
 import { homePathForRole } from "@/lib/auth/redirects";
 import { useLanguage } from "@/contexts/language-context";
 import { cn } from "@/lib/utils";
+import { classifyAuthError, type LoginError } from "@/components/auth/login-errors";
 import {
   getRememberedEmail,
   getRememberedEmailServerSnapshot,
   subscribeRememberedEmail,
   writeRememberedEmail,
 } from "@/components/auth/login-remember-email";
-
-type LoginError =
-  | "invalid"
-  | "inactive"
-  | "emailNotConfirmed"
-  | "network";
-
-function classifyAuthError(error: { message?: string; code?: string }): LoginError {
-  const code = error.code ?? "";
-  const message = (error.message ?? "").toLowerCase();
-
-  if (code === "email_not_confirmed" || message.includes("email not confirmed")) {
-    return "emailNotConfirmed";
-  }
-  if (
-    message.includes("failed to fetch") ||
-    message.includes("network") ||
-    message.includes("fetch")
-  ) {
-    return "network";
-  }
-  return "invalid";
-}
 
 export function LoginForm() {
   const { t, setLang } = useLanguage();
@@ -95,7 +73,7 @@ export function LoginForm() {
 
       if (profileError) {
         await supabase.auth.signOut();
-        setError("network");
+        setError("profile");
         setLoading(false);
         triggerShake();
         return;

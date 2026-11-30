@@ -29,6 +29,7 @@ const en = {
     invalid: "Email or password is not recognized.",
     emailNotConfirmed: "Confirm this email before signing in.",
     network: "Could not reach the sign-in service. Try again.",
+    profile: "Could not load your account details. Please try again or contact an administrator.",
     noSignup: "Accounts are issued by an administrator.",
     copyright: "© 2026 ShehryBiz. All rights reserved.",
   },
