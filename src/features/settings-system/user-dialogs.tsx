@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useLanguage } from "@/contexts/language-context";
 import type { AppRole } from "@/lib/auth/roles";
 import { archiveUser, createUser, updateUser } from "./api";
+import { getUserErrorMessage } from "./user-error-message";
 import type { AppUser, SettingsShopRef } from "./types";
 
 const fieldClass =
@@ -94,16 +95,14 @@ export function UserFormDialog({
           });
       onSaved(saved);
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "";
+      const message = getUserErrorMessage(caught) ?? "";
       setError(
         message.startsWith("profile_updated:")
           ? t.settings.profileUpdatedPasswordFailed.replace(
               "{error}",
               message.slice("profile_updated:".length),
             )
-          : user
-            ? t.settings.saveError
-            : t.settings.createError,
+          : message || (user ? t.settings.saveError : t.settings.createError),
       );
       setSaving(false);
     }

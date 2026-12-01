@@ -36,6 +36,22 @@ function asRole(value: unknown): AppRole {
   return value === "admin" ? "admin" : "store_user";
 }
 
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) return error.message.trim();
+
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message.trim()
+  ) {
+    return error.message.trim();
+  }
+
+  return fallback;
+}
+
 export async function GET() {
   try {
     const gate = await requireAdmin();
@@ -86,7 +102,7 @@ export async function GET() {
 
     return NextResponse.json({ users });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to list users";
+    const message = getErrorMessage(error, "Failed to list users");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -175,7 +191,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ user });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to create user";
+    const message = getErrorMessage(error, "Failed to create user");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -278,7 +294,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ user });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to update user";
+    const message = getErrorMessage(error, "Failed to update user");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
