@@ -52,14 +52,21 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function logApiError(operation: string, error: unknown, message: string): void {
+  const code =
+    error && typeof error === "object" && "code" in error && typeof error.code === "string"
+      ? error.code
+      : undefined;
+  console.error(`[admin/users] ${operation} failed`, { code, message });
+}
+
 export async function GET() {
   try {
     const gate = await requireAdmin();
     if ("error" in gate && gate.error) return gate.error;
 
-    const admin = createAdminClient();
     const profiles = await fetchAllPages(async (from, to) =>
-      await admin
+      await gate.supabase
         .from("user_profiles")
         .select(
           `id, role, assigned_store_id, is_active, preferred_lang, full_name, deleted_at,
@@ -71,6 +78,7 @@ export async function GET() {
         .range(from, to),
     );
 
+    const admin = createAdminClient();
     const authUsers: { id: string; email?: string }[] = [];
     for (let page = 1; ; page += 1) {
       const { data, error: authError } = await admin.auth.admin.listUsers({
@@ -103,6 +111,7 @@ export async function GET() {
     return NextResponse.json({ users });
   } catch (error) {
     const message = getErrorMessage(error, "Failed to list users");
+    logApiError("GET", error, message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -154,7 +163,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: profile, error: profileError } = await admin
+    const { data: profile, error: profileError } = await gate.supabase
       .from("user_profiles")
       .upsert({
         id: created.user.id,
@@ -192,6 +201,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ user });
   } catch (error) {
     const message = getErrorMessage(error, "Failed to create user");
+    logApiError("POST", error, message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -215,10 +225,8 @@ export async function PATCH(request: Request) {
     const id = body.id?.trim();
     if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
-    const admin = createAdminClient();
-
     if (body.archive) {
-      const { error } = await admin
+      const { error } = await gate.supabase
         .from("user_profiles")
         .update({ deleted_at: new Date().toISOString(), is_active: false })
         .eq("id", id)
@@ -227,6 +235,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    const admin = createAdminClient();
     const role: AppRole = body.role === "admin" ? "admin" : "store_user";
     const storeId =
       role === "store_user" && body.assigned_store_id
@@ -244,7 +253,7 @@ export async function PATCH(request: Request) {
     const { data: authUserData, error: authUserError } = await admin.auth.admin.getUserById(id);
     if (authUserError) throw authUserError;
 
-    const { data: profile, error: profileError } = await admin
+    const { data: profile, error: profileError } = await gate.supabase
       .from("user_profiles")
       .update({
         full_name: fullName,
@@ -295,6 +304,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ user });
   } catch (error) {
     const message = getErrorMessage(error, "Failed to update user");
+    logApiError("PATCH", error, message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
