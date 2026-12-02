@@ -870,6 +870,9 @@ const en = {
     storagePercent: "{n}%",
     storageWarning: "Above 75% of the free limit.",
     storageUnavailable: "Not available",
+    storageMissingConfiguration: "Missing server configuration: {names}",
+    storageConnectionError:
+      "Could not read R2 usage. Check bucket access and credentials.",
     storageMinimum: "At least {used} of {limit}",
     idCardSubtitle: "Single-sided CR80 artwork with photo, fields, and QR code.",
     idCardDefaultHint:

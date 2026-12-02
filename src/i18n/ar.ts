@@ -871,6 +871,9 @@ const ar: Dictionary = {
     storagePercent: "{n}%",
     storageWarning: "تجاوز 75% من الحد المجاني.",
     storageUnavailable: "غير متاح",
+    storageMissingConfiguration: "إعدادات الخادم مفقودة: {names}",
+    storageConnectionError:
+      "تعذرت قراءة استخدام R2. تحقق من صلاحيات الحاوية وبيانات الاعتماد.",
     storageMinimum: "على الأقل {used} من {limit}",
     idCardSubtitle: "بطاقة CR80 بوجه واحد مع الصورة والحقول ورمز QR.",
     idCardDefaultHint:

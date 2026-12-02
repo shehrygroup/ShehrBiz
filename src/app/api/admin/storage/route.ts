@@ -1,18 +1,15 @@
 import { ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { NextResponse } from "next/server";
+import { getMissingR2EnvironmentVariables } from "@/lib/r2/config";
 import { getR2Bucket, getR2Client } from "@/lib/r2/client";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_PAGES = 20;
 
-function r2Configured(): boolean {
-  return Boolean(
-    process.env.R2_ACCOUNT_ID?.trim() &&
-      process.env.R2_ACCESS_KEY_ID?.trim() &&
-      process.env.R2_SECRET_ACCESS_KEY?.trim() &&
-      process.env.R2_BUCKET_NAME?.trim(),
-  );
-}
+type R2Usage =
+  | { status: "available"; bytes: number; minimum: boolean }
+  | { status: "not_configured"; missing: string[] }
+  | { status: "unavailable" };
 
 async function requireAdmin() {
   const supabase = await createClient();
@@ -42,8 +39,12 @@ async function databaseBytes(
   return Number.isFinite(bytes) ? bytes : null;
 }
 
-async function r2Usage(): Promise<{ bytes: number; minimum: boolean } | null> {
-  if (!r2Configured()) return null;
+async function r2Usage(): Promise<R2Usage> {
+  const missing = getMissingR2EnvironmentVariables();
+  if (missing.length > 0) {
+    return { status: "not_configured", missing };
+  }
+
   try {
     const client = getR2Client();
     const bucket = getR2Bucket();
@@ -73,9 +74,13 @@ async function r2Usage(): Promise<{ bytes: number; minimum: boolean } | null> {
       if (!token) break;
     }
 
-    return { bytes, minimum };
-  } catch {
-    return null;
+    return { status: "available", bytes, minimum };
+  } catch (error) {
+    console.error(
+      "[admin/storage] R2 usage check failed",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+    return { status: "unavailable" };
   }
 }
 
@@ -91,8 +96,11 @@ export async function GET() {
   return NextResponse.json({
     databaseBytes: database,
     databaseLimitBytes: 500 * 1024 * 1024,
-    filesBytes: files?.bytes ?? null,
-    filesMinimum: files?.minimum ?? false,
+    filesBytes: files.status === "available" ? files.bytes : null,
+    filesMinimum: files.status === "available" ? files.minimum : false,
     filesLimitBytes: 10 * 1024 * 1024 * 1024,
+    filesStatus: files.status,
+    filesMissingConfig:
+      files.status === "not_configured" ? files.missing : [],
   });
 }

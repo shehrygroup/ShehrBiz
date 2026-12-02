@@ -12,6 +12,8 @@ type StorageHealth = {
   filesBytes: number | null;
   filesMinimum: boolean;
   filesLimitBytes: number;
+  filesStatus?: "available" | "not_configured" | "unavailable";
+  filesMissingConfig?: string[];
 };
 
 export function HealthPanel() {
@@ -77,6 +79,16 @@ export function HealthPanel() {
     t.settings.storageWarning,
     t.settings.storageUnavailable,
   );
+  const filesHint =
+    storage?.filesStatus === "not_configured" &&
+    storage.filesMissingConfig?.length
+      ? t.settings.storageMissingConfiguration.replace(
+          "{names}",
+          storage.filesMissingConfig.join(", "),
+        )
+      : storage?.filesStatus === "unavailable"
+        ? t.settings.storageConnectionError
+        : files.hint;
 
   return (
     <div className="space-y-4">
@@ -132,7 +144,7 @@ export function HealthPanel() {
               hint={t.settings.healthArchivedOnly}
             />
             <HealthCard label={t.settings.storageDatabase} value={database.value} hint={database.hint} />
-            <HealthCard label={t.settings.storageFiles} value={files.value} hint={files.hint} />
+            <HealthCard label={t.settings.storageFiles} value={files.value} hint={filesHint} />
           </div>
           <p className="rounded-xl border border-[var(--erp-border)] bg-white px-4 py-3 text-sm text-slate-600">
             {t.settings.healthCronNote}
