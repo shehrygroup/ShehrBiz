@@ -321,7 +321,7 @@ const ar: Dictionary = {
     method: "طريقة الدفع",
     notes: "ملاحظات",
     receipt: "الإيصال",
-    receiptPending: "الإيصال عند ربط التخزين",
+    receiptPending: "لا يوجد إيصال بعد",
     receiptUpload: "رفع إيصال",
     receiptChange: "تغيير الإيصال",
     receiptError: "تعذر رفع هذا الإيصال.",

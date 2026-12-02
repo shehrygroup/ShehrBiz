@@ -320,7 +320,7 @@ const en = {
     method: "Payment method",
     notes: "Notes",
     receipt: "Receipt",
-    receiptPending: "Receipt when storage is connected",
+    receiptPending: "No receipt yet",
     receiptUpload: "Upload receipt",
     receiptChange: "Change receipt",
     receiptError: "Could not upload this receipt.",
