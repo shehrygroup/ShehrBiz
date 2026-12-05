@@ -216,10 +216,9 @@ export function mailUrl(email: string | null | undefined): string | null {
   return `mailto:${trimmed}`;
 }
 
-export async function saveEmployee(input: EmployeeInput, id?: string): Promise<Employee> {
-  const supabase = createClient();
+function employeeDetailsPayload(input: PendingEmployeeInput) {
   const external = input.is_external;
-  const payload = {
+  return {
     name_en: input.name_en.trim(),
     name_ar: blank(input.name_ar),
     email: blank(input.email),
@@ -230,7 +229,6 @@ export async function saveEmployee(input: EmployeeInput, id?: string): Promise<E
     iban: blank(normalizeIban(input.iban)),
     phone: blank(input.phone),
     address: blank(input.address),
-    store_id: input.store_id || null,
     job_position: blank(input.job_position),
     saudi_id_expiry: blank(input.saudi_id_expiry),
     baladiya_expiry: blank(input.baladiya_expiry),
@@ -239,6 +237,14 @@ export async function saveEmployee(input: EmployeeInput, id?: string): Promise<E
     external_employer_phone: external ? blank(input.external_employer_phone) : null,
     care_of_details: external ? blank(input.care_of_details) : null,
     employment_status: input.employment_status,
+  };
+}
+
+export async function saveEmployee(input: EmployeeInput, id?: string): Promise<Employee> {
+  const supabase = createClient();
+  const payload = {
+    ...employeeDetailsPayload(input),
+    store_id: input.store_id || null,
     approval_status: "approved",
   };
 
@@ -310,18 +316,10 @@ export async function submitPendingEmployee(
 ): Promise<Employee> {
   const supabase = createClient();
   const payload = {
-    name_en: input.name_en.trim(),
-    name_ar: blank(input.name_ar),
-    email: blank(input.email),
-    date_of_joining: blank(input.date_of_joining),
-    iqama_number: blank(input.iqama_number),
-    phone: blank(input.phone),
-    job_position: blank(input.job_position),
+    ...employeeDetailsPayload(input),
     store_id: storeId,
-    employment_status: "active" as const,
     approval_status: "pending" as const,
     rejection_reason: null,
-    is_external: false,
   };
 
   const { data, error } = await supabase

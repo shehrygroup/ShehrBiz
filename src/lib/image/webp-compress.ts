@@ -77,6 +77,9 @@ async function canvasToWebpBlob(
     canvas.toBlob(
       (blob) => {
         if (!blob) reject(new Error("WebP encode failed"));
+        else if (blob.type !== "image/webp") {
+          reject(new Error("WebP encoding is unavailable"));
+        }
         else resolve(blob);
       },
       "image/webp",
@@ -120,6 +123,10 @@ export async function compressToWebpDetailed(
       quality = Math.max(options.qualityMin, quality - 0.06);
       blob = await canvasToWebpBlob(canvas, quality);
     }
+  }
+
+  if (blob.size > options.maxBytes) {
+    throw new Error("Image cannot be compressed below the configured size limit");
   }
 
   return {

@@ -54,16 +54,6 @@ export type Employee = {
   store: ShopOption | null;
 };
 
-export type PendingEmployeeInput = {
-  name_en: string;
-  name_ar: string;
-  email: string;
-  date_of_joining: string;
-  iqama_number: string;
-  phone: string;
-  job_position: string;
-};
-
 export type EmployeeInput = {
   name_en: string;
   name_ar: string;
@@ -85,3 +75,5 @@ export type EmployeeInput = {
   care_of_details: string;
   employment_status: EmploymentStatus;
 };
+
+export type PendingEmployeeInput = Omit<EmployeeInput, "store_id">;

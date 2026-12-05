@@ -1,13 +1,18 @@
 "use client";
 
-import { ChangeEvent, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { PhotoCamera } from "@/components/media/photo-camera";
+import { PhotoCropper } from "@/components/media/photo-cropper";
 import { PrivateR2Image } from "@/components/media/private-r2-image";
 import { useLanguage } from "@/contexts/language-context";
 import {
   compressToWebpDetailed,
   formatBytes,
+  getWebpPreset,
+  type CompressResult,
   type WebpPreset,
 } from "@/lib/image/webp-compress";
+import type { PhotoCropProfile } from "@/lib/image/photo-crop";
 
 export function PhotoField({
   objectKey,
@@ -20,6 +25,8 @@ export function PhotoField({
   clearLabel,
   onClear,
   preset = "document",
+  cropProfile,
+  onEditingChange,
 }: {
   objectKey: string | null | undefined;
   pendingFile: File | null;
@@ -32,32 +39,89 @@ export function PhotoField({
   onClear?: () => void;
   /** passport = card photos (<60KB); document = scans/receipts (<150KB). */
   preset?: WebpPreset;
+  cropProfile?: PhotoCropProfile;
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const { t } = useLanguage();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(false);
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
+  const [cropSource, setCropSource] = useState<string | null>(null);
   const [compressing, setCompressing] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [meta, setMeta] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const initialCropProfile =
+    cropProfile ?? (preset === "passport" ? "passport" : "document");
+
+  useEffect(() => {
+    onEditingChange?.(Boolean(cropSource || cameraOpen || compressing));
+  }, [cropSource, cameraOpen, compressing, onEditingChange]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!preview) return;
+    return () => URL.revokeObjectURL(preview.url);
+  }, [preview]);
+
+  useEffect(() => {
+    if (!cropSource) return;
+    return () => URL.revokeObjectURL(cropSource);
+  }, [cropSource]);
 
   function resetPreview() {
-    if (preview) URL.revokeObjectURL(preview);
     setPreview(null);
     setMeta(null);
     setError(null);
   }
 
-  async function handleChange(event: ChangeEvent<HTMLInputElement>) {
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
-    resetPreview();
+    event.target.value = "";
     if (!file) {
-      onPick(null);
       return;
     }
 
+    if (!file.type.startsWith("image/") || file.size === 0) {
+      setError(t.common.photoFileUnsupported);
+      return;
+    }
+
+    setError(null);
+    setCropSource(URL.createObjectURL(file));
+  }
+
+  async function handleCrop(
+    blob: Blob,
+    dimensions: { width: number; height: number },
+  ) {
+    if (!mountedRef.current) return;
     setCompressing(true);
     try {
-      const result = await compressToWebpDetailed(file, preset);
+      const maxBytes = getWebpPreset(preset).maxBytes;
+      let result: CompressResult = {
+        blob,
+        quality: 0.96,
+        width: dimensions.width,
+        height: dimensions.height,
+        bytes: blob.size,
+      };
+      try {
+        const compression = await compressToWebpDetailed(blob, preset);
+        if (compression.bytes <= result.bytes) result = compression;
+      } catch (compressionError) {
+        if (result.bytes > maxBytes) throw compressionError;
+      }
+      if (result.bytes > maxBytes) {
+        throw new Error("Compressed image exceeds the configured size limit");
+      }
       const compressed = new File([result.blob], "photo.webp", {
         type: "image/webp",
         lastModified: Date.now(),
@@ -67,7 +131,8 @@ export function PhotoField({
         value: true,
         enumerable: false,
       });
-      setPreview(URL.createObjectURL(result.blob));
+      if (!mountedRef.current) return;
+      setPreview({ file: compressed, url: URL.createObjectURL(result.blob) });
       setMeta(
         t.common.photoCompressed
           .replace("{size}", formatBytes(result.bytes))
@@ -76,31 +141,33 @@ export function PhotoField({
           .replace("{h}", String(result.height)),
       );
       onPick(compressed);
+      setCropSource(null);
     } catch {
-      setError(t.common.photoCompressError);
-      onPick(null);
-      if (inputRef.current) inputRef.current.value = "";
+      if (mountedRef.current) setError(t.common.photoCompressError);
     } finally {
-      setCompressing(false);
+      if (mountedRef.current) setCompressing(false);
     }
   }
 
   function handleClear() {
     resetPreview();
-    if (inputRef.current) inputRef.current.value = "";
+    setCropSource(null);
+    if (galleryInputRef.current) galleryInputRef.current.value = "";
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
     onPick(null);
     onClear?.();
   }
 
-  const canClear = Boolean(clearLabel && onClear && (objectKey || pendingFile || preview));
+  const activePreview = preview?.file === pendingFile ? preview : null;
+  const canClear = Boolean(clearLabel && onClear && (objectKey || pendingFile));
 
   return (
     <div className="space-y-2">
       <span className="text-sm font-medium text-slate-700">{label}</span>
       <div className="overflow-hidden rounded-xl border border-[var(--erp-border)] bg-slate-50">
-        {preview ? (
+        {activePreview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="" className="h-36 w-full object-cover" />
+          <img src={activePreview.url} alt="" className="h-36 w-full object-cover" />
         ) : (
           <PrivateR2Image
             objectKey={objectKey}
@@ -114,8 +181,43 @@ export function PhotoField({
           />
         )}
       </div>
+      {cropSource ? (
+        <PhotoCropper
+          key={`${cropSource}:${initialCropProfile}`}
+          sourceUrl={cropSource}
+          preset={preset}
+          initialProfile={initialCropProfile}
+          disabled={compressing}
+          onCancel={() => {
+            setCropSource(null);
+            setError(null);
+          }}
+          onApply={(blob, dimensions) => void handleCrop(blob, dimensions)}
+        />
+      ) : null}
+      {cameraOpen ? (
+        <PhotoCamera
+          onCancel={() => setCameraOpen(false)}
+          onCapture={(file) => {
+            setCameraOpen(false);
+            setError(null);
+            setCropSource(URL.createObjectURL(file));
+          }}
+          onUseDevicePicker={() => {
+            setCameraOpen(false);
+            cameraInputRef.current?.click();
+          }}
+        />
+      ) : null}
       <input
-        ref={inputRef}
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => void handleChange(event)}
+      />
+      <input
+        ref={cameraInputRef}
         type="file"
         accept="image/*"
         capture="environment"
@@ -125,7 +227,7 @@ export function PhotoField({
       {compressing ? (
         <p className="text-xs text-slate-500">{t.common.photoCompressing}</p>
       ) : null}
-      {meta && !compressing ? (
+      {meta && activePreview && !compressing ? (
         <p className="text-xs tabular-nums text-emerald-700">{meta}</p>
       ) : null}
       {error ? (
@@ -137,10 +239,22 @@ export function PhotoField({
         <button
           type="button"
           disabled={compressing}
-          onClick={() => inputRef.current?.click()}
+          onClick={() => galleryInputRef.current?.click()}
+          aria-label={`${objectKey || pendingFile ? changeLabel : uploadLabel}: ${t.common.photoGallery}`}
           className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--erp-border)] px-4 text-sm font-medium text-slate-700 disabled:opacity-60"
         >
-          {objectKey || pendingFile ? changeLabel : uploadLabel}
+          {objectKey || pendingFile ? changeLabel : t.common.photoGallery}
+        </button>
+        <button
+          type="button"
+          disabled={compressing}
+          onClick={() => {
+            setError(null);
+            setCameraOpen(true);
+          }}
+          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--erp-border)] px-4 text-sm font-medium text-slate-700 disabled:opacity-60"
+        >
+          {t.common.photoCamera}
         </button>
         {canClear ? (
           <button
