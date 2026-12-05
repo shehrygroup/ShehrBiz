@@ -142,17 +142,17 @@ export async function listTrashItems(): Promise<TrashItem[]> {
 
 export async function restoreTrashItem(item: TrashItem): Promise<void> {
   const supabase = createClient();
-  const payload =
-    item.table === "user_profiles"
-      ? { deleted_at: null, is_active: true }
-      : { deleted_at: null };
+  const payload = { deleted_at: null };
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from(item.table)
     .update(payload)
     .eq("id", item.id)
-    .not("deleted_at", "is", null);
+    .not("deleted_at", "is", null)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("trash_item_not_found");
 }
 
 async function countArchived(table: string): Promise<number> {

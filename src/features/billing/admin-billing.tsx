@@ -506,7 +506,7 @@ function CreditDialog({
     setSaving(true);
     setError(null);
     try {
-      const saved = await updateBillCredit(bill.id, status, Number(paid) || 0, bill.total_amount);
+      const saved = await updateBillCredit(bill.id, status, Number(paid) || 0);
       onSaved(saved);
     } catch {
       setError(t.billing.creditSaveError);

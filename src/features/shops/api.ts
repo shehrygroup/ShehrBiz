@@ -85,6 +85,7 @@ export async function getShop(id: string): Promise<Shop | null> {
 }
 
 export async function saveShop(input: ShopInput, id?: string): Promise<Shop> {
+  if (!input.name_en?.trim()) throw new Error("shop_name_required");
   const supabase = createClient();
   const payload = {
     name_en: input.name_en.trim(),
@@ -107,13 +108,16 @@ export async function saveShop(input: ShopInput, id?: string): Promise<Shop> {
 
 export async function archiveShop(id: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("stores")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", id)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
 
   if (error) throw error;
+  if (!data) throw new Error("shop_not_found");
 }
 
 export async function updateShopPhoto(

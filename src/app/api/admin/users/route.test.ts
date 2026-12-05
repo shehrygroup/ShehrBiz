@@ -19,12 +19,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function authorizationProfileQuery() {
+function authorizationProfileQuery(role: "admin" | "store_user" = "admin") {
   return {
     select: vi.fn(() => ({
       eq: vi.fn(() => ({
         maybeSingle: vi.fn().mockResolvedValue({
-          data: { role: "admin", is_active: true, deleted_at: null },
+          data: { role, is_active: true, deleted_at: null },
           error: null,
         }),
       })),
@@ -32,7 +32,10 @@ function authorizationProfileQuery() {
   };
 }
 
-function configureAdminAuthorization(profileListQuery: object) {
+function configureAdminAuthorization(
+  profileListQuery: object,
+  role: "admin" | "store_user" = "admin",
+) {
   const supabaseClient = {
     auth: {
       getUser: vi.fn().mockResolvedValue({
@@ -41,7 +44,7 @@ function configureAdminAuthorization(profileListQuery: object) {
     },
     from: vi
       .fn()
-      .mockImplementationOnce(authorizationProfileQuery)
+      .mockImplementationOnce(() => authorizationProfileQuery(role))
       .mockImplementation(() => profileListQuery),
   };
   mocks.createClient.mockResolvedValue(supabaseClient);
@@ -81,7 +84,7 @@ function configureClients(authCreateResult: unknown) {
     },
     from: vi
       .fn()
-      .mockImplementationOnce(authorizationProfileQuery)
+      .mockImplementationOnce(() => authorizationProfileQuery())
       .mockImplementation(() => profileQuery),
   };
   mocks.createClient.mockResolvedValue(supabaseClient);
@@ -195,6 +198,23 @@ describe("GET /api/admin/users", () => {
     });
   });
 
+  it("rejects a standard user before reading admin data", async () => {
+    const profileQuery = {
+      select: vi.fn().mockReturnThis(),
+    };
+    const supabaseClient = configureAdminAuthorization(
+      profileQuery,
+      "store_user",
+    );
+
+    const response = await GET();
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "Forbidden" });
+    expect(supabaseClient.from).toHaveBeenCalledTimes(1);
+    expect(mocks.createAdminClient).not.toHaveBeenCalled();
+  });
+
   describe("PATCH /api/admin/users", () => {
     beforeEach(() => {
       vi.clearAllMocks();
@@ -204,7 +224,12 @@ describe("GET /api/admin/users", () => {
       const archiveQuery = {
         update: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
-        is: vi.fn().mockResolvedValue({ error: null }),
+        is: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: { id: "store-user-id" },
+          error: null,
+        }),
       };
       const supabaseClient = configureAdminAuthorization(archiveQuery);
 
@@ -219,6 +244,23 @@ describe("GET /api/admin/users", () => {
     });
 
     it("uses the verified admin session to update profile data", async () => {
+      const previousProfileQuery = {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        is: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: {
+            id: "store-user-id",
+            role: "store_user",
+            assigned_store_id: "store-1",
+            is_active: true,
+            preferred_lang: "en",
+            full_name: "Original User",
+            deleted_at: null,
+          },
+          error: null,
+        }),
+      };
       const profileQuery = {
         update: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
@@ -239,6 +281,11 @@ describe("GET /api/admin/users", () => {
         }),
       };
       const supabaseClient = configureAdminAuthorization(profileQuery);
+      supabaseClient.from
+        .mockReset()
+        .mockImplementationOnce(() => authorizationProfileQuery())
+        .mockImplementationOnce(() => previousProfileQuery)
+        .mockImplementation(() => profileQuery);
       const getUserById = vi.fn().mockResolvedValue({
         data: { user: { email: "user@example.com" } },
         error: null,
@@ -270,8 +317,86 @@ describe("GET /api/admin/users", () => {
       expect(profileQuery.update).toHaveBeenCalledWith(
         expect.objectContaining({ full_name: "Updated User", role: "admin" }),
       );
-      expect(supabaseClient.from).toHaveBeenCalledTimes(2);
+      expect(supabaseClient.from).toHaveBeenCalledTimes(3);
       expect(getUserById).toHaveBeenCalledWith("store-user-id");
+    });
+
+    it("rolls the profile back when password update fails", async () => {
+      const previous = {
+        id: "store-user-id",
+        role: "store_user",
+        assigned_store_id: "store-1",
+        is_active: true,
+        preferred_lang: "en",
+        full_name: "Original User",
+        deleted_at: null,
+      };
+      const previousProfileQuery = {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        is: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: previous, error: null }),
+      };
+      const updateQuery = {
+        update: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        is: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+        single: vi.fn().mockResolvedValue({
+          data: { ...previous, role: "admin", full_name: "Changed", store: null },
+          error: null,
+        }),
+      };
+      const rollbackQuery = {
+        update: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        is: vi.fn().mockResolvedValue({ error: null }),
+      };
+      const supabaseClient = configureAdminAuthorization(updateQuery);
+      supabaseClient.from
+        .mockReset()
+        .mockImplementationOnce(() => authorizationProfileQuery())
+        .mockImplementationOnce(() => previousProfileQuery)
+        .mockImplementationOnce(() => updateQuery)
+        .mockImplementation(() => rollbackQuery);
+      mocks.createAdminClient.mockReturnValue({
+        auth: {
+          admin: {
+            getUserById: vi.fn().mockResolvedValue({
+              data: { user: { email: "user@example.com" } },
+              error: null,
+            }),
+            updateUserById: vi.fn().mockResolvedValue({
+              error: { message: "password rejected" },
+            }),
+          },
+        },
+      });
+
+      const response = await PATCH(
+        createPatchRequest({
+          id: "store-user-id",
+          full_name: "Changed",
+          role: "admin",
+          assigned_store_id: null,
+          preferred_lang: "en",
+          is_active: true,
+          password: "new-password",
+        }),
+      );
+
+      expect(response.status).toBe(400);
+      expect(rollbackQuery.update).toHaveBeenCalledWith({
+        full_name: "Original User",
+        role: "store_user",
+        assigned_store_id: "store-1",
+        preferred_lang: "en",
+        is_active: true,
+      });
+      expect(await response.json()).toMatchObject({
+        profileUpdated: true,
+        passwordUpdated: false,
+      });
     });
   });
 

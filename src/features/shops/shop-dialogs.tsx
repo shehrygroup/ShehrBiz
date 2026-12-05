@@ -57,8 +57,9 @@ export function ShopFormDialog({
     try {
       let saved = await saveShop(input, shop?.id);
       if (photoFile) {
+        let uploadedKey: string | null = null;
         try {
-          const key = await uploadEntityImage({
+          uploadedKey = await uploadEntityImage({
             file: photoFile,
             prefix: "stores",
             entityId: saved.id,
@@ -66,9 +67,12 @@ export function ShopFormDialog({
             preset: "passport",
           });
           const previousKey = saved.photo_key;
-          saved = await updateShopPhoto(saved.id, key);
-          if (previousKey && previousKey !== key) await deleteR2Object(previousKey);
+          saved = await updateShopPhoto(saved.id, uploadedKey);
+          if (previousKey && previousKey !== uploadedKey) {
+            await deleteR2Object(previousKey).catch(() => undefined);
+          }
         } catch {
+          if (uploadedKey) await deleteR2Object(uploadedKey).catch(() => undefined);
           setError(t.shops.photoError);
           setSaving(false);
           onSaved(saved);

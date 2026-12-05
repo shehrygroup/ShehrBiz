@@ -13,6 +13,7 @@ const DEFAULT_EXPIRES_IN = 60 * 5; // 5 minutes
 export async function createUploadUrl(
   objectKey: string,
   contentType = "image/webp",
+  contentLength?: number,
   expiresIn = DEFAULT_EXPIRES_IN,
 ) {
   const client = getR2Client();
@@ -20,6 +21,7 @@ export async function createUploadUrl(
     Bucket: getR2Bucket(),
     Key: objectKey,
     ContentType: contentType,
+    ...(contentLength ? { ContentLength: contentLength } : {}),
   });
   const uploadUrl = await getSignedUrl(client, command, { expiresIn });
   return { uploadUrl, objectKey, expiresIn };

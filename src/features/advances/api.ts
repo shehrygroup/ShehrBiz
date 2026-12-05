@@ -92,6 +92,15 @@ export async function saveAdvance(input: {
   paymentMethod: AdvanceMethod;
   notes: string;
 }): Promise<Advance> {
+  if (
+    !input.employeeId?.trim() ||
+    !input.storeId?.trim() ||
+    !Number.isFinite(input.amount) ||
+    input.amount <= 0 ||
+    !ADVANCE_METHODS.includes(input.paymentMethod)
+  ) {
+    throw new Error("invalid_advance");
+  }
   const supabase = createClient();
   const {
     data: { user },
@@ -114,9 +123,13 @@ export async function saveAdvance(input: {
 
 export async function archiveAdvance(id: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("employee_advances")
     .update({ deleted_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("advance_not_found");
 }

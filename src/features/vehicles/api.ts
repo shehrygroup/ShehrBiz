@@ -166,12 +166,16 @@ export async function listDriverOptions(): Promise<DriverRef[]> {
     .select("id, employee_code, name_en, name_ar")
     .is("deleted_at", null)
     .eq("approval_status", "approved")
+    .eq("employment_status", "active")
     .order("name_en", { ascending: true });
   if (error) throw error;
   return (data ?? []) as DriverRef[];
 }
 
 export async function saveVehicle(input: VehicleInput, id?: string): Promise<Vehicle> {
+  if (!input.plate_en?.trim() && !input.plate_ar?.trim()) {
+    throw new Error("vehicle_plate_required");
+  }
   const supabase = createClient();
   const payload = {
     plate_en: blank(input.plate_en),
@@ -209,12 +213,15 @@ export async function saveVehicle(input: VehicleInput, id?: string): Promise<Veh
 
 export async function softDeleteVehicle(id: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("vehicles")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", id)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("vehicle_not_found");
 }
 
 export async function updateVehiclePhoto(id: string, photoKey: string): Promise<Vehicle> {
@@ -235,6 +242,28 @@ const DOC_KEY: Record<DocKind, string> = {
   fahas: "fahas_key",
   operating_card: "operating_card_key",
 };
+
+export async function updateVehicleAssets(
+  id: string,
+  input: {
+    photo_key?: string;
+    istimara_key?: string;
+    insurance_key?: string;
+    fahas_key?: string;
+    operating_card_key?: string;
+  },
+): Promise<Vehicle> {
+  if (Object.keys(input).length === 0) throw new Error("vehicle_assets_required");
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("vehicles")
+    .update(input)
+    .eq("id", id)
+    .select(columns)
+    .single();
+  if (error) throw error;
+  return asVehicle(data as Record<string, unknown>);
+}
 
 export async function updateVehicleDocKey(
   id: string,

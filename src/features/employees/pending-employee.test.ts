@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase/client", () => ({
   }),
 }));
 
-import { submitPendingEmployee } from "./api";
+import { saveEmployee, submitPendingEmployee } from "./api";
 
 const input: PendingEmployeeInput & {
   salary: number;
@@ -80,6 +80,8 @@ describe("pending employee creation", () => {
       approval_status: "pending",
       rejection_reason: null,
     });
+    expect(mocks.insert.mock.calls[0][0]).not.toHaveProperty("salary");
+    expect(mocks.insert.mock.calls[0][0]).not.toHaveProperty("base_salary");
   });
 
   it("clears external details when the employee is not external", async () => {
@@ -96,5 +98,37 @@ describe("pending employee creation", () => {
     const error = new Error("not allowed");
     mocks.single.mockResolvedValue({ data: null, error });
     await expect(submitPendingEmployee(input, "other-store")).rejects.toBe(error);
+  });
+
+  it("does not let untrusted salary-shaped metadata alter the employee payload", async () => {
+    await submitPendingEmployee(
+      {
+        ...input,
+        base_salary: 99999,
+        employee_salaries: [{ base_salary: 99999 }],
+      } as PendingEmployeeInput,
+      "assigned-store",
+    );
+
+    const payload = mocks.insert.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.salary).toBeUndefined();
+    expect(payload.base_salary).toBeUndefined();
+    expect(payload.employee_salaries).toBeUndefined();
+    expect(payload.approval_status).toBe("pending");
+  });
+
+  it("creates admin-form employees as pending so approval owns salary creation", async () => {
+    await saveEmployee({
+      ...input,
+      store_id: "assigned-store",
+    });
+
+    expect(mocks.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        store_id: "assigned-store",
+        approval_status: "pending",
+      }),
+    );
+    expect(mocks.insert.mock.calls[0][0]).not.toHaveProperty("salary");
   });
 });

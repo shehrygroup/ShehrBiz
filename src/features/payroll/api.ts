@@ -157,6 +157,29 @@ export async function buildDrafts(year: number, month: number): Promise<PayrollD
 
 export async function savePayroll(year: number, month: number, rows: PayrollDraft[]): Promise<void> {
   if (rows.length === 0) return;
+  if (
+    !Number.isInteger(year) ||
+    year < 2000 ||
+    year > 2100 ||
+    !Number.isInteger(month) ||
+    month < 1 ||
+    month > 12 ||
+    rows.some(
+      (row) =>
+        !row.employeeId ||
+        !Number.isFinite(row.base) ||
+        !Number.isFinite(row.bonus) ||
+        !Number.isFinite(row.advances) ||
+        !Number.isFinite(row.deductions) ||
+        row.base < 0 ||
+        row.bonus < 0 ||
+        row.advances < 0 ||
+        row.deductions < 0 ||
+        netPay(row.base, row.bonus, row.advances, row.deductions) < 0,
+    )
+  ) {
+    throw new Error("invalid_payroll");
+  }
   const supabase = createClient();
   const payload = rows.map((row) => ({
     employee_id: row.employeeId,
