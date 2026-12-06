@@ -105,7 +105,7 @@ export function LoginForm() {
       onSubmit={onSubmit}
       className={cn("space-y-5", shake && "animate-login-shake-card")}
       onAnimationEnd={() => setShake(false)}
-      noValidate
+      data-testid="login-form"
     >
       <div>
         <label
@@ -126,6 +126,7 @@ export function LoginForm() {
             autoComplete="email"
             inputMode="email"
             required
+            data-testid="login-email"
             value={email}
             onChange={(e) => setEmailDraft(e.target.value)}
             placeholder={t.login.emailPlaceholder}
@@ -152,6 +153,7 @@ export function LoginForm() {
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             required
+            data-testid="login-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={t.login.passwordPlaceholder}
@@ -216,6 +218,7 @@ export function LoginForm() {
       <div className="pt-1">
         <button
           type="submit"
+          data-testid="login-submit"
           disabled={loading}
           className="group relative h-12 w-full overflow-hidden rounded-xl bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#FCD34D] px-5 text-[15px] font-semibold text-[#0A1624] shadow-gold-cta transition-all duration-200 hover:-translate-y-0.5 hover:shadow-gold-cta-hover focus:outline-none focus:ring-2 focus:ring-[#FDE68A] focus:ring-offset-2 focus:ring-offset-white active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-80 disabled:hover:translate-y-0 dark:focus:ring-offset-[#0F2136] sm:h-[52px]"
         >

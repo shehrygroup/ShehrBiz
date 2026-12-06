@@ -121,4 +121,30 @@ npx tsc --noEmit
 npm run lint
 ```
 
+## 7. Playwright staging E2E
+
+After `npm run check:staging` passes and migrations `001`–`017` are applied:
+
+1. Build the app with staging env values available to Next (for local runs, use a gitignored staging `.env.local`, or set `PLAYWRIGHT_BASE_URL` to a Vercel Preview deployment that already has Preview-only staging secrets).
+2. Install browsers once: `npx playwright install chromium`
+3. Run:
+
+```powershell
+npm run build
+npm run test:e2e
+```
+
+Specs:
+
+- `e2e/login-validation.spec.ts` — native blank/malformed email checks (no auth request)
+- `e2e/store-user-employee-and-crud.spec.ts` — staging-gated `store_user` pending employee create + passport WebP attach + expense create/read/update/soft-delete cleanup
+
+The staging-gated suite **skips** (does not pass) when `.env.staging.local` is missing or fails the isolation check. Never point Playwright at production to make the suite green.
+
+Refresh evidence counts with:
+
+```powershell
+npm run test:evidence
+```
+
 For manual role smoke tests, always sign in to the staging host. Do not run destructive database cleanup, migrations, test provisioning, or R2 tests until the staging configuration check passes.

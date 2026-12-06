@@ -151,6 +151,7 @@ export function ExpenseFormDialog({
       <form
         role="dialog"
         aria-modal="true"
+        data-testid="expense-form-dialog"
         onSubmit={onSubmit}
         onClick={(event) => event.stopPropagation()}
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
@@ -238,6 +239,7 @@ export function ExpenseFormDialog({
             <input
               required
               inputMode="decimal"
+              data-testid="expense-amount"
               value={amount}
               disabled={Boolean(pendingReceiptExpense)}
               onChange={(event) => setAmount(event.target.value)}
@@ -248,6 +250,7 @@ export function ExpenseFormDialog({
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-slate-700">{t.expenses.notes}</span>
             <textarea
+              data-testid="expense-notes"
               value={notes}
               disabled={Boolean(pendingReceiptExpense)}
               onChange={(event) => setNotes(event.target.value)}
@@ -273,6 +276,7 @@ export function ExpenseFormDialog({
           </button>
           <button
             type="submit"
+            data-testid="expense-save"
             disabled={saving}
             className="min-h-11 rounded-xl bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white disabled:opacity-60"
           >

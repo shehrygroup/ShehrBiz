@@ -226,6 +226,7 @@ export function StoreAddEmployeeForm() {
 
       <form
         onSubmit={onSubmit}
+        data-testid="store-add-employee-form"
         className="space-y-3 rounded-xl border border-[var(--erp-border)] bg-white p-5"
       >
         <div>
@@ -268,6 +269,7 @@ export function StoreAddEmployeeForm() {
           <span className="text-sm font-medium text-slate-700">{t.employees.nameEn}</span>
           <input
             required
+            data-testid="employee-name-en"
             value={nameEn}
             onChange={(event) => setNameEn(event.target.value)}
             className={fieldClass}
@@ -276,7 +278,12 @@ export function StoreAddEmployeeForm() {
         </label>
         <label className="block space-y-1.5">
           <span className="text-sm font-medium text-slate-700">{t.employees.status}</span>
-          <select value={status} onChange={(event) => setStatus(event.target.value as EmploymentStatus)} className={fieldClass}>
+          <select
+            data-testid="employee-status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as EmploymentStatus)}
+            className={fieldClass}
+          >
             <option value="active">{t.employees.statusActive}</option>
             <option value="inactive">{t.employees.statusInactive}</option>
             <option value="terminated">{t.employees.statusTerminated}</option>
@@ -331,6 +338,7 @@ export function StoreAddEmployeeForm() {
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-slate-700">{t.employees.phone}</span>
             <input
+              data-testid="employee-phone"
               value={phoneNational}
               onChange={(event) => setPhoneNational(digitsOnly(event.target.value).slice(0, 10))}
               inputMode="numeric"
@@ -392,6 +400,7 @@ export function StoreAddEmployeeForm() {
           <span className="text-sm font-medium text-slate-700">{t.employees.email}</span>
           <input
             type="email"
+            data-testid="employee-email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             className={fieldClass}
@@ -402,6 +411,7 @@ export function StoreAddEmployeeForm() {
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-slate-700">{t.employees.iqama}</span>
             <input
+              data-testid="employee-iqama"
               value={iqama}
               onChange={(event) => setIqama(digitsOnly(event.target.value).slice(0, 10))}
               inputMode="numeric"
@@ -445,6 +455,7 @@ export function StoreAddEmployeeForm() {
           </div>
         ) : <button
           type="submit"
+          data-testid="employee-submit"
           disabled={saving || !shop || photoEditing}
           className="flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white disabled:opacity-60"
         >

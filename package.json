@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "check:staging": "node scripts/check-staging-config.mjs"
+    "check:staging": "node scripts/check-staging-config.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:login": "playwright test e2e/login-validation.spec.ts",
+    "test:evidence": "node scripts/write-test-evidence.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
@@ -34,6 +37,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",

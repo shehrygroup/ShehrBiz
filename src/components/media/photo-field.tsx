@@ -214,6 +214,7 @@ export function PhotoField({
         type="file"
         accept="image/*"
         className="hidden"
+        data-testid="photo-gallery-input"
         onChange={(event) => void handleChange(event)}
       />
       <input

@@ -401,6 +401,7 @@ export function PhotoCropper({
         </button>
         <button
           type="button"
+          data-testid="photo-crop-apply"
           onClick={() => void applyCrop()}
           disabled={!naturalSize || !frame || !customSizeIsValid || disabled || encoding}
           className="min-h-10 rounded-lg bg-[var(--erp-primary)] px-3 text-sm font-medium text-white disabled:opacity-60"
