@@ -9,9 +9,8 @@ import { downloadXlsx } from "@/features/printing/xlsx";
 import { getInstitutionSettings } from "@/features/settings-system/api";
 import type { InstitutionSettings } from "@/features/settings-system/types";
 import { whatsAppUrl } from "@/features/dashboard/calc";
-import { buildDrafts, listSavedPayroll, savePayroll } from "./api";
+import { buildDrafts, listPayrollShops, listSavedPayroll, savePayroll } from "./api";
 import {
-  csvEscape,
   excelText,
   money,
   netPay,
@@ -22,13 +21,16 @@ import {
   logSalaryNotification,
 } from "./notification-logs";
 import {
+  buildMudadCsv,
   buildSalaryReport,
+  filterPayrollDrafts,
+  salaryExcelRows,
   salaryReportExportColumns,
   salaryReportExportRows,
 } from "./salary-report";
 import { downloadSalaryReportPdf } from "./salary-report-pdf";
 import { downloadSalarySlipPdf } from "./slip-pdf";
-import type { PayrollDraft } from "./types";
+import type { PayrollDraft, PayrollShop } from "./types";
 
 const fieldClass =
   "min-h-11 w-full rounded-xl border border-[var(--erp-border)] bg-white px-3 text-base text-slate-900 outline-none ring-[var(--erp-primary)] focus:ring-2";
@@ -44,6 +46,10 @@ type EditorRow = {
   iban: string | null;
   phone: string | null;
   email: string | null;
+  storeId: string | null;
+  storeCode: string | null;
+  storeNameEn: string | null;
+  storeNameAr: string | null;
   payrollId: string | null;
   base: string;
   bonus: string;
@@ -79,6 +85,10 @@ function toEditor(row: PayrollDraft): EditorRow {
     iban: row.iban,
     phone: row.phone,
     email: row.email,
+    storeId: row.storeId,
+    storeCode: row.storeCode,
+    storeNameEn: row.storeNameEn,
+    storeNameAr: row.storeNameAr,
     payrollId: row.payrollId,
     base: money(row.base),
     bonus: money(row.bonus),
@@ -102,6 +112,8 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
   const [year, setYear] = useState(initialYear);
   const [month, setMonth] = useState(initialMonth);
   const [rows, setRows] = useState<EditorRow[]>([]);
+  const [shops, setShops] = useState<PayrollShop[]>([]);
+  const [storeFilter, setStoreFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [warning, setWarning] = useState(false);
@@ -126,6 +138,20 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     }
     return institutionRef.current;
   }
+
+  useEffect(() => {
+    let active = true;
+    listPayrollShops()
+      .then((shopRows) => {
+        if (active) setShops(shopRows);
+      })
+      .catch(() => {
+        /* shop filter stays empty */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!periodReady) return;
@@ -173,7 +199,20 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
       setRows((current) => {
         const kept = new Map(current.map((row) => [row.employeeId, row]));
         const draftIds = new Set(drafts.map((draft) => draft.employeeId));
-        const merged = drafts.map((draft) => kept.get(draft.employeeId) ?? toEditor(draft));
+        const merged = drafts.map((draft) => {
+          const editor = toEditor(draft);
+          const previous = kept.get(draft.employeeId);
+          if (!previous) return editor;
+          return {
+            ...editor,
+            base: previous.base,
+            bonus: previous.bonus,
+            advances: previous.advances,
+            deductions: previous.deductions,
+            saved: previous.saved,
+            payrollId: previous.payrollId,
+          };
+        });
         const extras = current.filter((row) => !draftIds.has(row.employeeId));
         return [...merged, ...extras];
       });
@@ -205,6 +244,10 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
         iban: row.iban,
         phone: row.phone,
         email: row.email,
+        storeId: row.storeId,
+        storeCode: row.storeCode,
+        storeNameEn: row.storeNameEn,
+        storeNameAr: row.storeNameAr,
         payrollId: row.payrollId,
         base,
         bonus,
@@ -223,15 +266,42 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
   };
 
   const periodLabel = `${monthLabel(month)} ${year}`;
+  const selectedShop = shops.find((shop) => shop.id === storeFilter) ?? null;
+  const storeLabel = !storeFilter
+    ? t.payroll.allStores
+    : dir === "rtl" && selectedShop?.name_ar
+      ? selectedShop.name_ar
+      : selectedShop?.name_en || selectedShop?.store_code || t.payroll.allStores;
+  const visibleRows = useMemo(
+    () => (storeFilter ? rows.filter((row) => row.storeId === storeFilter) : rows),
+    [rows, storeFilter],
+  );
 
   const salaryReport = useMemo(() => {
     if (!parsedRows || !periodReady) return null;
-    return buildSalaryReport(parsedRows, {
-      year: periodYear,
-      month: periodMonth,
-      label: periodLabel,
-    });
-  }, [parsedRows, periodLabel, periodMonth, periodReady, periodYear]);
+    return buildSalaryReport(
+      filterPayrollDrafts(parsedRows, storeFilter),
+      {
+        year: periodYear,
+        month: periodMonth,
+        label: periodLabel,
+      },
+      {
+        allStores: !storeFilter,
+        storeCode: storeFilter ? selectedShop?.store_code ?? null : null,
+        storeLabel,
+      },
+    );
+  }, [
+    parsedRows,
+    periodLabel,
+    periodMonth,
+    periodReady,
+    periodYear,
+    selectedShop?.store_code,
+    storeFilter,
+    storeLabel,
+  ]);
 
   async function onSave() {
     if (!periodReady) return;
@@ -317,6 +387,7 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
       const institution = await loadInstitution();
       await downloadSalaryReportPdf(salaryReport, institution, {
         title: t.payroll.reportTitle,
+        store: t.payroll.shop,
         headcount: t.payroll.reportHeadcount,
         base: t.payroll.base,
         bonus: t.payroll.bonus,
@@ -390,12 +461,8 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     }
   }
 
-  function mudadFilename(ext: "csv" | "xlsx") {
-    return `payroll-mudad-${periodYear}-${String(periodMonth).padStart(2, "0")}.${ext}`;
-  }
-
   function warnMudadGaps() {
-    const incomplete = mudadIncomplete(rows);
+    const incomplete = mudadIncomplete(visibleRows);
     if (incomplete > 0) {
       setError(t.payroll.mudadWarning.replace("{n}", String(incomplete)));
     } else {
@@ -409,38 +476,12 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
       return;
     }
     warnMudadGaps();
-    const header = [
-      "Employee ID",
-      "Iqama/ID",
-      "Bank Code",
-      "IBAN",
-      "Basic Salary",
-      "Bonus/Allowances",
-      "Advances",
-      "Deductions",
-      "Net Salary",
-    ];
-    const lines = salaryReport.rows.map((row) =>
-      [
-        row.employeeCode,
-        row.iqama,
-        row.bankCode,
-        row.iban,
-        money(row.base),
-        money(row.bonus),
-        money(row.advances),
-        money(row.deductions),
-        money(row.net),
-      ]
-        .map(csvEscape)
-        .join(","),
-    );
-    const csv = [header.join(","), ...lines].join("\r\n");
+    const csv = buildMudadCsv(salaryReport);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = mudadFilename("csv");
+    link.download = `${salaryReport.mudadFilename}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -452,8 +493,8 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     }
     warnMudadGaps();
     downloadXlsx({
-      title: `${t.payroll.reportTitle} · ${periodLabel}`,
-      filename: mudadFilename("xlsx").replace(/\.xlsx$/, ""),
+      title: `${t.payroll.reportTitle} · ${periodLabel} · ${salaryReport.storeLabel}`,
+      filename: salaryReport.mudadFilename,
       columns: [
         { key: "code", header: "Employee ID" },
         { key: "iqama", header: "Iqama/ID" },
@@ -466,17 +507,10 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
         { key: "deductions", header: "Deductions" },
         { key: "net", header: "Net Salary" },
       ],
-      rows: salaryReport.rows.map((row) => ({
-        code: row.employeeCode,
+      rows: salaryExcelRows(salaryReport).map((row) => ({
+        ...row,
         iqama: excelText(row.iqama),
-        bankCode: row.bankCode,
         iban: excelText(row.iban),
-        name: row.name,
-        base: money(row.base),
-        bonus: money(row.bonus),
-        advances: money(row.advances),
-        deductions: money(row.deductions),
-        net: money(row.net),
       })),
     });
   }
@@ -486,9 +520,10 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     return {
       title: t.payroll.reportTitle,
       filename: salaryReport.filename,
-      subtitle: `${periodLabel} · ${t.payroll.reportFormula}`,
+      subtitle: `${periodLabel} · ${salaryReport.storeLabel} · ${t.payroll.reportFormula}`,
       orientation: "landscape",
       summary: [
+        { label: t.payroll.shop, value: salaryReport.storeLabel },
         { label: t.payroll.reportHeadcount, value: String(salaryReport.totals.headcount) },
         { label: t.payroll.base, value: money(salaryReport.totals.base) },
         { label: t.payroll.bonus, value: money(salaryReport.totals.bonus) },
@@ -532,7 +567,7 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     };
   });
 
-  const mudadGaps = mudadIncomplete(rows);
+  const mudadGaps = mudadIncomplete(visibleRows);
   const totals = salaryReport?.totals;
 
   return (
@@ -551,7 +586,7 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
         <p className="text-sm text-slate-500">{t.payroll.whatsappHint}</p>
       </div>
 
-      {rows.length > 0 && mudadGaps > 0 ? (
+      {visibleRows.length > 0 && mudadGaps > 0 ? (
         <p
           role="status"
           className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
@@ -560,7 +595,22 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
         </p>
       ) : null}
 
-      <div className="grid gap-3 rounded-xl border border-[var(--erp-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 rounded-xl border border-[var(--erp-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <label className="block space-y-1.5">
+          <span className="text-sm font-semibold text-slate-900">{t.payroll.shop}</span>
+          <select
+            value={storeFilter}
+            onChange={(event) => setStoreFilter(event.target.value)}
+            className={fieldClass}
+          >
+            <option value="">{t.payroll.allStores}</option>
+            {shops.map((shop) => (
+              <option key={shop.id} value={shop.id}>
+                {shop.store_code ? `${shop.store_code} · ${shop.name_en}` : shop.name_en}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="block space-y-1.5">
           <span className="text-sm font-medium text-slate-700">{t.payroll.year}</span>
           <input
@@ -664,6 +714,10 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
         <p className="rounded-xl border border-[var(--erp-border)] bg-white px-4 py-8 text-center text-sm text-slate-500">
           {t.payroll.empty}
         </p>
+      ) : visibleRows.length === 0 ? (
+        <p className="rounded-xl border border-[var(--erp-border)] bg-white px-4 py-8 text-center text-sm text-slate-500">
+          {t.payroll.emptyStore}
+        </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[var(--erp-border)] bg-white">
           <table className="min-w-[1040px] w-full text-sm">
@@ -679,7 +733,7 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => {
+              {visibleRows.map((row) => {
                 const base = parseMoney(row.base);
                 const bonus = parseMoney(row.bonus);
                 const advances = parseMoney(row.advances);

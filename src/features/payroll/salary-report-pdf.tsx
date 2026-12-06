@@ -11,6 +11,7 @@ export async function downloadSalaryReportPdf(
   institution: InstitutionSettings | null,
   labels: {
     title: string;
+    store: string;
     headcount: string;
     base: string;
     bonus: string;
@@ -30,9 +31,10 @@ export async function downloadSalaryReportPdf(
   const table: ExportTable = {
     title: labels.title,
     filename: report.filename,
-    subtitle: `${report.periodLabel} · ${labels.formula}`,
+    subtitle: `${report.periodLabel} · ${report.storeLabel} · ${labels.formula}`,
     orientation: "landscape",
     summary: [
+      { label: labels.store, value: report.storeLabel },
       { label: labels.headcount, value: String(report.totals.headcount) },
       { label: labels.base, value: money(report.totals.base) },
       { label: labels.bonus, value: money(report.totals.bonus) },
