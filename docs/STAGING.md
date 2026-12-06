@@ -138,6 +138,7 @@ Specs:
 
 - `e2e/login-validation.spec.ts` — native blank/malformed email checks (no auth request)
 - `e2e/store-user-employee-and-crud.spec.ts` — staging-gated `store_user` pending employee create + passport WebP attach + expense create/read/update/soft-delete cleanup
+- `e2e/role-matrix.spec.ts` — staging-gated admin and store-user homes, cross-role redirects, admin API `403`, and salary-table RLS denial
 
 The staging-gated suite **skips** (does not pass) when `.env.staging.local` is missing or fails the isolation check. Never point Playwright at production to make the suite green.
 
