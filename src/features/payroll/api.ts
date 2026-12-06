@@ -1,13 +1,32 @@
 import { createClient } from "@/lib/supabase/client";
 import { netPay, periodBounds, prorataBase, round2 } from "./calc";
-import type { PayrollDraft, PayrollEmployee, SalaryRow } from "./types";
+import type { PayrollDraft, PayrollEmployee, PayrollShop, SalaryRow } from "./types";
+
+const employeeColumns =
+  "id, employee_code, name_en, name_ar, iqama_number, bank_name, bank_code, iban, date_of_joining, phone, email, store_id, store:stores!employees_store_id_fkey(store_code, name_en, name_ar)";
 
 function num(value: unknown): number {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function asShop(value: unknown): {
+  store_code: string | null;
+  name_en: string | null;
+  name_ar: string | null;
+} | null {
+  const row = Array.isArray(value) ? value[0] : value;
+  if (!row || typeof row !== "object") return null;
+  const shop = row as Record<string, unknown>;
+  return {
+    store_code: shop.store_code ? String(shop.store_code) : null,
+    name_en: shop.name_en ? String(shop.name_en) : null,
+    name_ar: shop.name_ar ? String(shop.name_ar) : null,
+  };
+}
+
 function asEmployee(row: Record<string, unknown>): PayrollEmployee {
+  const shop = asShop(row.store);
   return {
     id: String(row.id),
     employee_code: row.employee_code ? String(row.employee_code) : null,
@@ -20,6 +39,10 @@ function asEmployee(row: Record<string, unknown>): PayrollEmployee {
     date_of_joining: row.date_of_joining ? String(row.date_of_joining) : null,
     phone: row.phone ? String(row.phone) : null,
     email: row.email ? String(row.email) : null,
+    store_id: row.store_id ? String(row.store_id) : null,
+    store_code: shop?.store_code ?? null,
+    store_name_en: shop?.name_en ?? null,
+    store_name_ar: shop?.name_ar ?? null,
   };
 }
 
@@ -45,6 +68,10 @@ function draftFromEmployee(
     iban: employee.iban,
     phone: employee.phone,
     email: employee.email,
+    storeId: employee.store_id,
+    storeCode: employee.store_code,
+    storeNameEn: employee.store_name_en,
+    storeNameAr: employee.store_name_ar,
     payrollId: amounts.payrollId ?? null,
     base: round2(amounts.base),
     bonus: round2(amounts.bonus),
@@ -58,9 +85,7 @@ async function listEligibleEmployees(): Promise<PayrollEmployee[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("employees")
-    .select(
-      "id, employee_code, name_en, name_ar, iqama_number, bank_name, bank_code, iban, date_of_joining, phone, email",
-    )
+    .select(employeeColumns)
     .eq("approval_status", "approved")
     .eq("employment_status", "active")
     .is("deleted_at", null)
@@ -111,9 +136,7 @@ export async function listSavedPayroll(year: number, month: number): Promise<Pay
     .from("monthly_payrolls")
     .select(`
       id, employee_id, base_salary, bonus, advances, deductions,
-      employee:employees!monthly_payrolls_employee_id_fkey(
-        id, employee_code, name_en, name_ar, iqama_number, bank_name, bank_code, iban, date_of_joining, phone, email
-      )
+      employee:employees!monthly_payrolls_employee_id_fkey(${employeeColumns})
     `)
     .eq("period_year", year)
     .eq("period_month", month);
@@ -155,8 +178,47 @@ export async function buildDrafts(year: number, month: number): Promise<PayrollD
   });
 }
 
+export async function listPayrollShops(): Promise<PayrollShop[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("stores")
+    .select("id, store_code, name_en, name_ar")
+    .is("deleted_at", null)
+    .order("store_code", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    store_code: row.store_code ? String(row.store_code) : null,
+    name_en: String(row.name_en ?? ""),
+    name_ar: row.name_ar ? String(row.name_ar) : null,
+  }));
+}
+
 export async function savePayroll(year: number, month: number, rows: PayrollDraft[]): Promise<void> {
   if (rows.length === 0) return;
+  if (
+    !Number.isInteger(year) ||
+    year < 2000 ||
+    year > 2100 ||
+    !Number.isInteger(month) ||
+    month < 1 ||
+    month > 12 ||
+    rows.some(
+      (row) =>
+        !row.employeeId ||
+        !Number.isFinite(row.base) ||
+        !Number.isFinite(row.bonus) ||
+        !Number.isFinite(row.advances) ||
+        !Number.isFinite(row.deductions) ||
+        row.base < 0 ||
+        row.bonus < 0 ||
+        row.advances < 0 ||
+        row.deductions < 0 ||
+        netPay(row.base, row.bonus, row.advances, row.deductions) < 0,
+    )
+  ) {
+    throw new Error("invalid_payroll");
+  }
   const supabase = createClient();
   const payload = rows.map((row) => ({
     employee_id: row.employeeId,

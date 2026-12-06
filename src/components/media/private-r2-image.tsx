@@ -49,6 +49,10 @@ export function PrivateR2Image({
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={alt} className={cn("object-cover", className)} />
+    <img
+      src={url}
+      alt={alt}
+      className={cn(className?.includes("object-") ? null : "object-cover", className)}
+    />
   );
 }

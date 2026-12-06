@@ -57,13 +57,7 @@ export function IdCardTemplatesPanel() {
     if (!frontKey && !template?.id) return;
 
     try {
-      if (frontKey) {
-        try {
-          await deleteR2Object(frontKey);
-        } catch {
-          /* non-fatal; still clear DB key */
-        }
-      }
+      const previousKey = frontKey;
       if (!template?.id) {
         setFrontKey(null);
         return;
@@ -79,6 +73,7 @@ export function IdCardTemplatesPanel() {
       setTemplate(next);
       setFrontKey(next.front_background_key);
       setSaved(true);
+      if (previousKey) await deleteR2Object(previousKey).catch(() => undefined);
     } catch {
       setError(t.settings.idCardSaveError);
     }

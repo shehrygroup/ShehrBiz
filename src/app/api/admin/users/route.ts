@@ -226,12 +226,17 @@ export async function PATCH(request: Request) {
     if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
     if (body.archive) {
-      const { error } = await gate.supabase
+      const { data, error } = await gate.supabase
         .from("user_profiles")
         .update({ deleted_at: new Date().toISOString(), is_active: false })
         .eq("id", id)
-        .is("deleted_at", null);
+        .is("deleted_at", null)
+        .select("id")
+        .maybeSingle();
       if (error) throw error;
+      if (!data) {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
+      }
       return NextResponse.json({ ok: true });
     }
 
@@ -252,6 +257,20 @@ export async function PATCH(request: Request) {
 
     const { data: authUserData, error: authUserError } = await admin.auth.admin.getUserById(id);
     if (authUserError) throw authUserError;
+
+    const { data: previousProfile, error: previousProfileError } =
+      await gate.supabase
+        .from("user_profiles")
+        .select(
+          "id, role, assigned_store_id, is_active, preferred_lang, full_name, deleted_at",
+        )
+        .eq("id", id)
+        .is("deleted_at", null)
+        .maybeSingle();
+    if (previousProfileError) throw previousProfileError;
+    if (!previousProfile) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
 
     const { data: profile, error: profileError } = await gate.supabase
       .from("user_profiles")
@@ -277,6 +296,22 @@ export async function PATCH(request: Request) {
         password: body.password,
       });
       if (pwError) {
+        const { error: rollbackError } = await gate.supabase
+          .from("user_profiles")
+          .update({
+            full_name: previousProfile.full_name,
+            role: previousProfile.role,
+            assigned_store_id: previousProfile.assigned_store_id,
+            preferred_lang: previousProfile.preferred_lang,
+            is_active: previousProfile.is_active,
+          })
+          .eq("id", id)
+          .is("deleted_at", null);
+        if (rollbackError) {
+          throw new Error(
+            `Password update and profile rollback failed: ${pwError.message}; ${rollbackError.message}`,
+          );
+        }
         return NextResponse.json(
           {
             error: pwError.message,

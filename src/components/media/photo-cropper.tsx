@@ -228,15 +228,14 @@ export function PhotoCropper({
         canvas.width,
         canvas.height,
       );
+      // PNG intermediate — WebP size budget is applied once in PhotoField compress.
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (result) => {
-            if (result?.type === "image/webp") resolve(result);
-            else if (result) reject(new Error("WebP encoding is unavailable"));
+            if (result) resolve(result);
             else reject(new Error("Image crop failed"));
           },
-          "image/webp",
-          0.96,
+          "image/png",
         );
       });
       onApply(blob, output);
@@ -401,6 +400,7 @@ export function PhotoCropper({
         </button>
         <button
           type="button"
+          data-testid="photo-crop-apply"
           onClick={() => void applyCrop()}
           disabled={!naturalSize || !frame || !customSizeIsValid || disabled || encoding}
           className="min-h-10 rounded-lg bg-[var(--erp-primary)] px-3 text-sm font-medium text-white disabled:opacity-60"

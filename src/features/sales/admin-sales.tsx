@@ -102,28 +102,63 @@ export function AdminSales() {
   }, [exportRows, query]);
 
   useRegisterPageExport(
-    () => exportReady ? ({
-      title: t.admin.menu.sales,
-      filename: "sales",
-      columns: [
-        { key: "date", header: t.sales.date },
-        { key: "shop", header: t.sales.shop },
-        { key: "gross", header: t.sales.gross },
-        { key: "commission", header: t.sales.commission },
-        { key: "vat", header: t.sales.commissionVat },
-        { key: "net", header: t.sales.net },
-        { key: "status", header: t.sales.status },
-      ],
-      rows: exportVisible.map((sale) => ({
-        date: sale.sale_date,
-        shop: sale.store?.name_en ?? "",
-        gross: money(sale.total_gross),
-        commission: money(sale.total_commission),
-        vat: money(sale.total_commission_vat),
-        net: money(sale.total_net),
-        status: sale.is_locked ? t.sales.statusLocked : t.sales.statusOpen,
-      })),
-    }) : null,
+    () => {
+      if (!exportReady) return null;
+      let gross = 0;
+      let commission = 0;
+      let vat = 0;
+      let net = 0;
+      const rows = exportVisible.map((sale) => {
+        gross += Number(sale.total_gross) || 0;
+        commission += Number(sale.total_commission) || 0;
+        vat += Number(sale.total_commission_vat) || 0;
+        net += Number(sale.total_net) || 0;
+        return {
+          date: sale.sale_date,
+          shop: sale.store?.name_en ?? "",
+          gross: money(sale.total_gross),
+          commission: money(sale.total_commission),
+          vat: money(sale.total_commission_vat),
+          net: money(sale.total_net),
+          status: sale.is_locked ? t.sales.statusLocked : t.sales.statusOpen,
+        };
+      });
+      return {
+        title: t.admin.menu.sales,
+        filename: "sales-report",
+        subtitle: query.trim()
+          ? `Filtered export · ${rows.length} row(s)`
+          : `All visible sales · ${rows.length} row(s)`,
+        summary: [
+          { label: t.sales.gross, value: money(gross) },
+          { label: t.sales.commission, value: money(commission) },
+          { label: t.sales.commissionVat, value: money(vat) },
+          { label: t.sales.net, value: money(net) },
+        ],
+        columns: [
+          { key: "date", header: t.sales.date, weight: 1 },
+          { key: "shop", header: t.sales.shop, weight: 1.4 },
+          { key: "gross", header: t.sales.gross, align: "right" },
+          { key: "commission", header: t.sales.commission, align: "right" },
+          { key: "vat", header: t.sales.commissionVat, align: "right" },
+          { key: "net", header: t.sales.net, align: "right" },
+          { key: "status", header: t.sales.status },
+        ],
+        rows,
+        totals: {
+          date: "Totals",
+          shop: String(rows.length),
+          gross: money(gross),
+          commission: money(commission),
+          vat: money(vat),
+          net: money(net),
+          status: "",
+        },
+        notes: [
+          "Gross / commission / VAT / net are period totals for the exported rows.",
+        ],
+      };
+    },
     undefined,
     () => exportError,
   );

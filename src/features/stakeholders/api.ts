@@ -147,6 +147,7 @@ export async function saveStakeholder(
   input: StakeholderInput,
   id?: string,
 ): Promise<Stakeholder> {
+  if (!input.name_en?.trim()) throw new Error("stakeholder_name_required");
   const supabase = createClient();
   const payload = {
     name_en: input.name_en.trim(),
@@ -180,12 +181,15 @@ export async function saveStakeholder(
 
 export async function softDeleteStakeholder(id: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("stakeholders")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", id)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("stakeholder_not_found");
 }
 
 export async function listTransactions(stakeholderId: string): Promise<StakeholderTxn[]> {
@@ -195,6 +199,7 @@ export async function listTransactions(stakeholderId: string): Promise<Stakehold
       .from("stakeholder_transactions")
       .select(txnColumns)
       .eq("stakeholder_id", stakeholderId)
+      .is("deleted_at", null)
       .order("txn_date", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
@@ -204,6 +209,15 @@ export async function listTransactions(stakeholderId: string): Promise<Stakehold
 }
 
 export async function addTransaction(input: StakeholderTxnInput): Promise<StakeholderTxn> {
+  if (
+    !input.stakeholder_id?.trim() ||
+    !input.txn_date?.trim() ||
+    !Number.isFinite(input.amount) ||
+    input.amount <= 0 ||
+    !["Capital", "Investment", "Drawing", "Payout"].includes(input.txn_type)
+  ) {
+    throw new Error("invalid_stakeholder_transaction");
+  }
   const supabase = createClient();
   const {
     data: { user },
@@ -227,6 +241,13 @@ export async function addTransaction(input: StakeholderTxnInput): Promise<Stakeh
 
 export async function deleteTransaction(id: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase.from("stakeholder_transactions").delete().eq("id", id);
+  const { data, error } = await supabase
+    .from("stakeholder_transactions")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("stakeholder_transaction_not_found");
 }

@@ -1,86 +1,72 @@
-import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-
-/* eslint jsx-a11y/alt-text: "off" */
+import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import {
+  ReportFooter,
+  ReportLetterhead,
+  ReportWatermark,
+  reportPagePadding,
+  reportStyles,
+} from "@/features/printing/report-chrome";
+import {
+  REPORT_BRAND,
+  formatReportGeneratedAt,
+  type ReportBrandContext,
+} from "@/features/printing/report-standard";
 
 const styles = StyleSheet.create({
-  page: {
-    paddingTop: 36,
-    paddingBottom: 36,
-    paddingHorizontal: 32,
-    fontSize: 11,
-    color: "#141820",
-  },
-  header: {
-    marginBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
-    paddingBottom: 10,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  logo: {
-    width: 42,
-    height: 42,
-    marginRight: 10,
-    objectFit: "contain",
-  },
-  headerText: {
-    flexGrow: 1,
-  },
-  company: {
-    fontSize: 14,
-    fontWeight: 700,
-    color: "#152C5B",
-  },
-  meta: {
-    marginTop: 4,
-    color: "#64748B",
-  },
   title: {
-    marginTop: 8,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: 700,
-    color: "#152C5B",
+    color: REPORT_BRAND.navy,
+    marginBottom: 2,
   },
   period: {
-    marginTop: 4,
-    marginBottom: 16,
-    color: "#64748B",
+    fontSize: 10,
+    color: REPORT_BRAND.muted,
+    marginBottom: 14,
+  },
+  section: {
+    borderWidth: 1,
+    borderColor: REPORT_BRAND.line,
+    borderRadius: 6,
+    overflow: "hidden",
+    marginBottom: 12,
   },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
     borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
+    borderBottomColor: REPORT_BRAND.line,
     paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  rowLast: {
+    borderBottomWidth: 0,
   },
   label: {
-    color: "#475569",
+    color: REPORT_BRAND.muted,
+    fontSize: 10,
   },
   value: {
     fontWeight: 700,
+    fontSize: 10,
+    color: REPORT_BRAND.ink,
   },
-  net: {
-    marginTop: 6,
-    paddingVertical: 10,
-    fontSize: 13,
+  netRow: {
+    backgroundColor: REPORT_BRAND.navy,
   },
-  watermark: {
-    position: "absolute",
-    top: "40%",
-    left: "22%",
-    width: 220,
-    height: 220,
-    opacity: 0.08,
+  netLabel: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: 700,
   },
-  watermarkText: {
-    position: "absolute",
-    top: "42%",
-    left: "18%",
-    fontSize: 42,
-    color: "#152C5B",
-    opacity: 0.08,
-    transform: "rotate(-28deg)",
+  netValue: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: 700,
+  },
+  note: {
+    fontSize: 8,
+    color: REPORT_BRAND.muted,
   },
 });
 
@@ -102,16 +88,51 @@ export type SalarySlipInstitution = {
   logoSrc: string | null;
   taxId?: string | null;
   crNumber?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
   letterheadTopMm?: number;
   letterheadBottomMm?: number;
   watermarkOpacity?: number;
+  companyAr?: string | null;
 };
 
-function Line({ label, value, net = false }: { label: string; value: string; net?: boolean }) {
+function toBrand(institution: SalarySlipInstitution): ReportBrandContext {
+  return {
+    company: institution.company || "ShehryBiz",
+    companyAr: institution.companyAr ?? null,
+    taxId: institution.taxId ?? null,
+    crNumber: institution.crNumber ?? null,
+    address: institution.address ?? null,
+    phone: institution.phone ?? null,
+    email: institution.email ?? null,
+    letterheadTopMm: Number(institution.letterheadTopMm ?? 0) || 0,
+    letterheadBottomMm: Number(institution.letterheadBottomMm ?? 0) || 0,
+    watermarkOpacity: Number(institution.watermarkOpacity ?? 0.08) || 0.08,
+  };
+}
+
+function Line({
+  label,
+  value,
+  last = false,
+  net = false,
+}: {
+  label: string;
+  value: string;
+  last?: boolean;
+  net?: boolean;
+}) {
   return (
-    <View style={net ? [styles.row, styles.net] : styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
+    <View
+      style={[
+        styles.row,
+        last ? styles.rowLast : undefined,
+        net ? styles.netRow : undefined,
+      ]}
+    >
+      <Text style={net ? styles.netLabel : styles.label}>{label}</Text>
+      <Text style={net ? styles.netValue : styles.value}>{value}</Text>
     </View>
   );
 }
@@ -123,48 +144,40 @@ export function SalarySlipDocument({
   slip: SalarySlipInput;
   institution: SalarySlipInstitution;
 }) {
-  const top = Number(institution.letterheadTopMm ?? 0);
-  const bottom = Number(institution.letterheadBottomMm ?? 0);
-  const opacity = Number(institution.watermarkOpacity ?? 0.08);
-  const company = institution.company || "ShehryBiz";
+  const brand = toBrand(institution);
+  const generatedAt = formatReportGeneratedAt();
 
   return (
     <Document>
       <Page
         size="A4"
-        style={{
-          ...styles.page,
-          paddingTop: 36 + top * 2.8,
-          paddingBottom: 36 + bottom * 2.8,
-        }}
+        style={{ ...reportStyles.page, ...reportPagePadding(brand) }}
       >
-        {institution.logoSrc ? (
-          <Image src={institution.logoSrc} style={{ ...styles.watermark, opacity }} />
-        ) : (
-          <Text style={{ ...styles.watermarkText, opacity }}>{company}</Text>
-        )}
-        <View style={styles.header}>
-          {institution.logoSrc ? (
-            <Image src={institution.logoSrc} style={styles.logo} />
-          ) : null}
-          <View style={styles.headerText}>
-            <Text style={styles.company}>{company}</Text>
-            {institution.taxId ? <Text style={styles.meta}>VAT: {institution.taxId}</Text> : null}
-            {institution.crNumber ? (
-              <Text style={styles.meta}>CR: {institution.crNumber}</Text>
-            ) : null}
-          </View>
-        </View>
+        <ReportWatermark brand={brand} logoSrc={institution.logoSrc} />
+        <ReportLetterhead brand={brand} logoSrc={institution.logoSrc} />
+
         <Text style={styles.title}>Salary slip</Text>
         <Text style={styles.period}>{slip.period}</Text>
-        <Line label="Employee ID" value={slip.employeeCode} />
-        <Line label="Name" value={slip.name} />
-        <Line label="Iqama" value={slip.iqama} />
-        <Line label="Basic" value={slip.base} />
-        <Line label="Bonus" value={slip.bonus} />
-        <Line label="Advances" value={slip.advances} />
-        <Line label="Deductions" value={slip.deductions} />
-        <Line label="Net" value={slip.net} net />
+
+        <View style={styles.section}>
+          <Line label="Employee ID" value={slip.employeeCode} />
+          <Line label="Name" value={slip.name} />
+          <Line label="Iqama / National ID" value={slip.iqama} last />
+        </View>
+
+        <View style={styles.section}>
+          <Line label="Basic salary" value={slip.base} />
+          <Line label="Bonus / allowances" value={slip.bonus} />
+          <Line label="Advances" value={slip.advances} />
+          <Line label="Deductions" value={slip.deductions} />
+          <Line label="Net salary" value={slip.net} last net />
+        </View>
+
+        <Text style={styles.note}>
+          Net = Basic + Bonus − Advances − Deductions
+        </Text>
+
+        <ReportFooter generatedAt={generatedAt} brand={brand} />
       </Page>
     </Document>
   );

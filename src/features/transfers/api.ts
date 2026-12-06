@@ -94,12 +94,11 @@ export async function listStatusEmployees(storeId: string): Promise<TransferEmpl
 export async function listTransfersForStore(storeId: string): Promise<EmployeeTransfer[]> {
   const supabase = createClient();
   const { data, error } = await supabase
-    .from("employee_transfers")
-    .select(transferColumns)
-    .or(`from_store_id.eq.${storeId},to_store_id.eq.${storeId}`)
-    .order("transferred_at", { ascending: false });
+    .rpc("list_store_employee_transfers", { p_store_id: storeId });
   if (error) throw error;
-  return (data ?? []).map((row) => asTransfer(row as Record<string, unknown>));
+  return (data ?? []).map((row: Record<string, unknown>) =>
+    asTransfer(row),
+  );
 }
 
 export async function listTransfersForEmployee(employeeId: string): Promise<EmployeeTransfer[]> {
@@ -133,12 +132,16 @@ export async function updateEmployeeStatus(input: {
   employmentStatus: "active" | "inactive" | "terminated";
 }): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("employees")
     .update({ employment_status: input.employmentStatus })
     .eq("id", input.employeeId)
     .eq("store_id", input.storeId)
+    .eq("approval_status", "approved")
     .in("employment_status", ["active", "inactive", "terminated"])
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("employee_not_found");
 }

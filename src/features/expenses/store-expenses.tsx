@@ -112,6 +112,7 @@ export function StoreExpenses() {
           {shop && (
             <button
               type="button"
+              data-testid="expense-add"
               onClick={() => setEditorOpen(true)}
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--erp-primary)] px-3 text-sm font-semibold text-white"
             >

@@ -24,7 +24,9 @@ ShehrBiz is a bilingual (English/Arabic) business operations app built with Next
 
    `.env.local` is ignored by Git. Never commit service-role, R2, SMTP, Drive, or cron secrets. See [`.env.example`](./.env.example) for the complete variable list.
 
-3. Configure Supabase as described below, then start the app:
+3. For an isolated staging environment, follow the [safe staging and role-based test setup](./docs/STAGING.md). Use `.env.staging.example` rather than production values.
+
+4. Configure Supabase as described below, then start the app:
 
    ```bash
    npm run dev

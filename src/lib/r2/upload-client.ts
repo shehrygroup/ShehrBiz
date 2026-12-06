@@ -14,11 +14,15 @@ function alreadyCompressed(file: Blob, preset: WebpPreset): boolean {
   return file.size > 0 && file.size <= getWebpPreset(preset).maxBytes;
 }
 
-async function requestUploadUrl(objectKey: string, contentType: string) {
+async function requestUploadUrl(
+  objectKey: string,
+  contentType: string,
+  contentLength: number,
+) {
   const response = await fetch("/api/r2/upload", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ objectKey, contentType }),
+    body: JSON.stringify({ objectKey, contentType, contentLength }),
   });
   const payload = (await response.json()) as {
     uploadUrl?: string;
@@ -56,7 +60,11 @@ export async function uploadEntityImage(options: {
     : await compressToWebp(options.file, preset);
   const filename = options.filename ?? `photo-${Date.now()}.webp`;
   const objectKey = buildObjectKey(options.prefix, options.entityId, filename);
-  const { uploadUrl } = await requestUploadUrl(objectKey, "image/webp");
+  const { uploadUrl } = await requestUploadUrl(
+    objectKey,
+    "image/webp",
+    blob.size,
+  );
 
   const put = await fetch(uploadUrl, {
     method: "PUT",

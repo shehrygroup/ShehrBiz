@@ -88,25 +88,56 @@ export function DashboardScreen() {
 
   useRegisterPageExport(() => {
     if (!summary) return null;
-    return {
-      title: t.dashboard.title,
-      filename: "dashboard",
-      columns: [
-        { key: "shop", header: t.dashboard.colStore },
-        { key: "sales", header: t.dashboard.colGrossSales },
-        { key: "expenses", header: t.dashboard.colExpenses },
-        { key: "expected", header: t.dashboard.colExpectedCash },
-        { key: "handed", header: t.dashboard.colHandover },
-        { key: "variance", header: t.dashboard.colVariance },
-      ],
-      rows: summary.cashRows.map((row) => ({
+    let sales = 0;
+    let expenses = 0;
+    let expected = 0;
+    let handed = 0;
+    let variance = 0;
+    const rows = summary.cashRows.map((row) => {
+      sales += Number(row.sales) || 0;
+      expenses += Number(row.expenses) || 0;
+      expected += Number(row.expected) || 0;
+      handed += Number(row.handed) || 0;
+      variance += Number(row.variance) || 0;
+      return {
         shop: row.storeLabel,
         sales: money(row.sales),
         expenses: money(row.expenses),
         expected: money(row.expected),
         handed: money(row.handed),
         variance: money(row.variance),
-      })),
+      };
+    });
+    return {
+      title: t.dashboard.title,
+      filename: "dashboard-cash-report",
+      subtitle: `Cash reconciliation by store · ${rows.length} store(s)`,
+      summary: [
+        { label: t.dashboard.colGrossSales, value: money(sales) },
+        { label: t.dashboard.colExpenses, value: money(expenses) },
+        { label: t.dashboard.colExpectedCash, value: money(expected) },
+        { label: t.dashboard.colVariance, value: money(variance) },
+      ],
+      columns: [
+        { key: "shop", header: t.dashboard.colStore, weight: 1.4 },
+        { key: "sales", header: t.dashboard.colGrossSales, align: "right" },
+        { key: "expenses", header: t.dashboard.colExpenses, align: "right" },
+        { key: "expected", header: t.dashboard.colExpectedCash, align: "right" },
+        { key: "handed", header: t.dashboard.colHandover, align: "right" },
+        { key: "variance", header: t.dashboard.colVariance, align: "right" },
+      ],
+      rows,
+      totals: {
+        shop: "Totals",
+        sales: money(sales),
+        expenses: money(expenses),
+        expected: money(expected),
+        handed: money(handed),
+        variance: money(variance),
+      },
+      notes: [
+        "Expected cash = opening + cash sales − cash expenses − cash advances − cash bills.",
+      ],
     };
   });
 

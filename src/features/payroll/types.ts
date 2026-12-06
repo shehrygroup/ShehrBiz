@@ -1,4 +1,11 @@
-﻿export type PayrollEmployee = {
+﻿export type PayrollShop = {
+  id: string;
+  store_code: string | null;
+  name_en: string;
+  name_ar: string | null;
+};
+
+export type PayrollEmployee = {
   id: string;
   employee_code: string | null;
   name_en: string;
@@ -10,6 +17,10 @@
   date_of_joining: string | null;
   phone: string | null;
   email: string | null;
+  store_id: string | null;
+  store_code: string | null;
+  store_name_en: string | null;
+  store_name_ar: string | null;
 };
 
 export type SalaryRow = {
@@ -29,6 +40,10 @@ export type PayrollDraft = {
   iban: string | null;
   phone: string | null;
   email: string | null;
+  storeId: string | null;
+  storeCode: string | null;
+  storeNameEn: string | null;
+  storeNameAr: string | null;
   payrollId: string | null;
   base: number;
   bonus: number;

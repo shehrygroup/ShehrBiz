@@ -58,6 +58,9 @@ type InstitutionRow = {
   logo_key: string | null;
   tax_id: string | null;
   cr_number: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
   letterhead_top_mm: number | null;
   letterhead_bottom_mm: number | null;
   watermark_opacity: number | null;
@@ -105,9 +108,13 @@ async function renderSlipPdf(
   slip: SalarySlipInput,
   institution: {
     company: string;
+    companyAr?: string | null;
     logoSrc: string | null;
     taxId?: string | null;
     crNumber?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    email?: string | null;
     letterheadTopMm?: number;
     letterheadBottomMm?: number;
     watermarkOpacity?: number;
@@ -171,7 +178,7 @@ export async function runSalarySlipEmailJob(): Promise<SalarySlipEmailResult> {
       admin
         .from("institution_settings")
         .select(
-          "company_name_en, company_name_ar, logo_key, tax_id, cr_number, letterhead_top_mm, letterhead_bottom_mm, watermark_opacity",
+          "company_name_en, company_name_ar, logo_key, tax_id, cr_number, address, phone, email, letterhead_top_mm, letterhead_bottom_mm, watermark_opacity",
         )
         .limit(1),
     ]);
@@ -264,9 +271,13 @@ export async function runSalarySlipEmailJob(): Promise<SalarySlipEmailResult> {
     try {
       const buffer = await renderSlipPdf(item.slip, {
         company,
+        companyAr: institution?.company_name_ar,
         logoSrc,
         taxId: institution?.tax_id,
         crNumber: institution?.cr_number,
+        address: institution?.address,
+        phone: institution?.phone,
+        email: institution?.email,
         letterheadTopMm: Number(institution?.letterhead_top_mm ?? 0),
         letterheadBottomMm: Number(institution?.letterhead_bottom_mm ?? 0),
         watermarkOpacity: Number(institution?.watermark_opacity ?? 0.08),

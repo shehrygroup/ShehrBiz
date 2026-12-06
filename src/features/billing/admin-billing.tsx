@@ -506,7 +506,7 @@ function CreditDialog({
     setSaving(true);
     setError(null);
     try {
-      const saved = await updateBillCredit(bill.id, status, Number(paid) || 0, bill.total_amount);
+      const saved = await updateBillCredit(bill.id, status, Number(paid) || 0);
       onSaved(saved);
     } catch {
       setError(t.billing.creditSaveError);
@@ -626,12 +626,20 @@ function VatTab() {
 
   useRegisterPageExport(() => {
     if (!summary) return null;
+    const netLabel =
+      summary.netVat >= 0 ? t.billing.netPayable : t.billing.netRefundable;
     return {
       title: t.billing.vatTitle,
       filename: `vat-q${quarter}-${year}`,
+      subtitle: `Q${quarter} ${year}${storeId ? ` · Store filter applied` : " · All stores"}`,
+      summary: [
+        { label: t.billing.outputVat, value: money(summary.outputVat) },
+        { label: t.billing.inputVat, value: money(summary.inputVat) },
+        { label: netLabel, value: money(Math.abs(summary.netVat)) },
+      ],
       columns: [
-        { key: "metric", header: t.billing.vatTitle },
-        { key: "amount", header: t.billing.total },
+        { key: "metric", header: t.billing.vatTitle, weight: 2 },
+        { key: "amount", header: t.billing.total, align: "right" },
       ],
       rows: [
         { metric: t.billing.outputVat, amount: money(summary.outputVat) },
@@ -639,9 +647,18 @@ function VatTab() {
         { metric: t.billing.inputVatCommission, amount: money(summary.inputVatCommission) },
         { metric: t.billing.inputVat, amount: money(summary.inputVat) },
         {
-          metric: summary.netVat >= 0 ? t.billing.netPayable : t.billing.netRefundable,
+          metric: netLabel,
           amount: money(Math.abs(summary.netVat)),
         },
+      ],
+      totals: {
+        metric: netLabel,
+        amount: money(Math.abs(summary.netVat)),
+      },
+      notes: [
+        "Output VAT = sales × 15 / 115 (VAT-inclusive).",
+        "Input VAT = bill tax + 15% commission VAT.",
+        "Net VAT Payable / Refundable = Output VAT − Input VAT.",
       ],
     };
   });

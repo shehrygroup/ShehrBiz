@@ -7,11 +7,9 @@ import { deleteR2Object, uploadEntityImage } from "@/lib/r2/upload-client";
 import {
   saveVehicle,
   softDeleteVehicle,
-  updateVehicleDocKey,
-  updateVehiclePhoto,
+  updateVehicleAssets,
 } from "./api";
 import type {
-  DocKind,
   DriverRef,
   ShopRef,
   Vehicle,
@@ -57,25 +55,6 @@ export function VehicleFormDialog({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  async function uploadDoc(
-    saved: Vehicle,
-    kind: DocKind,
-    file: File | null,
-    previousKey: string | null,
-  ): Promise<Vehicle> {
-    if (!file) return saved;
-    const key = await uploadEntityImage({
-      file,
-      prefix: "vehicles",
-      entityId: saved.id,
-      filename: `${kind}-${Date.now()}.webp`,
-      preset: "document",
-    });
-    const updated = await updateVehicleDocKey(saved.id, kind, key);
-    if (previousKey && previousKey !== key) await deleteR2Object(previousKey);
-    return updated;
-  }
-
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!plateEn.trim() && !plateAr.trim()) {
@@ -101,38 +80,82 @@ export function VehicleFormDialog({
     setError(null);
     try {
       let saved = await saveVehicle(input, vehicle?.id);
+      const uploadedKeys: string[] = [];
+      const replacementKeys: string[] = [];
+      const assets: {
+        photo_key?: string;
+        istimara_key?: string;
+        insurance_key?: string;
+        fahas_key?: string;
+        operating_card_key?: string;
+      } = {};
 
-      if (photoFile) {
+      async function stage(
+        file: File | null,
+        field: keyof typeof assets,
+        filename: string,
+        previousKey: string | null,
+        preset: "passport" | "document",
+      ) {
+        if (!file) return;
         try {
           const key = await uploadEntityImage({
-            file: photoFile,
+            file,
             prefix: "vehicles",
             entityId: saved.id,
-            filename: `photo-${Date.now()}.webp`,
-            preset: "passport",
+            filename,
+            preset,
           });
-          const previousKey = saved.photo_key;
-          saved = await updateVehiclePhoto(saved.id, key);
-          if (previousKey && previousKey !== key) await deleteR2Object(previousKey);
+          uploadedKeys.push(key);
+          assets[field] = key;
+          if (previousKey && previousKey !== key) replacementKeys.push(previousKey);
         } catch {
-          setError(t.vehicles.photoError);
-          setSaving(false);
-          onSaved(saved);
-          return;
+          throw new Error(field === "photo_key" ? "photo" : "document");
         }
       }
 
       try {
-        saved = await uploadDoc(saved, "istimara", istimaraFile, saved.istimara_key);
-        saved = await uploadDoc(saved, "insurance", insuranceFile, saved.insurance_key);
-        saved = await uploadDoc(saved, "fahas", fahasFile, saved.fahas_key);
-        saved = await uploadDoc(
-          saved,
-          "operating_card",
-          operatingFile,
-          saved.operating_card_key,
+        await stage(
+          photoFile,
+          "photo_key",
+          `photo-${Date.now()}.webp`,
+          saved.photo_key,
+          "passport",
         );
+        await stage(
+          istimaraFile,
+          "istimara_key",
+          `istimara-${Date.now()}.webp`,
+          saved.istimara_key,
+          "document",
+        );
+        await stage(
+          insuranceFile,
+          "insurance_key",
+          `insurance-${Date.now()}.webp`,
+          saved.insurance_key,
+          "document",
+        );
+        await stage(
+          fahasFile,
+          "fahas_key",
+          `fahas-${Date.now()}.webp`,
+          saved.fahas_key,
+          "document",
+        );
+        await stage(
+          operatingFile,
+          "operating_card_key",
+          `operating-card-${Date.now()}.webp`,
+          saved.operating_card_key,
+          "document",
+        );
+        if (uploadedKeys.length > 0) {
+          saved = await updateVehicleAssets(saved.id, assets);
+          await Promise.allSettled(replacementKeys.map(deleteR2Object));
+        }
       } catch {
+        await Promise.allSettled(uploadedKeys.map(deleteR2Object));
         setError(t.vehicles.docError);
         setSaving(false);
         onSaved(saved);

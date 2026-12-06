@@ -245,7 +245,7 @@ export async function saveEmployee(input: EmployeeInput, id?: string): Promise<E
   const payload = {
     ...employeeDetailsPayload(input),
     store_id: input.store_id || null,
-    approval_status: "approved",
+    ...(id ? {} : { approval_status: "pending" as const }),
   };
 
   const query = id
@@ -259,13 +259,16 @@ export async function saveEmployee(input: EmployeeInput, id?: string): Promise<E
 
 export async function archiveEmployee(id: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("employees")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", id)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
 
   if (error) throw error;
+  if (!data) throw new Error("employee_not_found");
 }
 
 export async function updateEmployeePhoto(

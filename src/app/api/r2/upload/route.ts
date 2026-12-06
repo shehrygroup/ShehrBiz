@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       filename?: string;
       contentType?: string;
       objectKey?: string;
+      contentLength?: number;
     };
 
     const objectKey =
@@ -54,6 +55,13 @@ export async function POST(request: Request) {
     if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
       return NextResponse.json({ error: "Unsupported content type" }, { status: 400 });
     }
+    if (
+      !Number.isInteger(body.contentLength) ||
+      Number(body.contentLength) <= 0 ||
+      Number(body.contentLength) > 150 * 1024
+    ) {
+      return NextResponse.json({ error: "Invalid content length" }, { status: 400 });
+    }
 
     const authz = await authorizeR2ObjectKey(
       supabase,
@@ -68,6 +76,7 @@ export async function POST(request: Request) {
     const result = await createUploadUrl(
       objectKey,
       contentType,
+      Number(body.contentLength),
     );
     return NextResponse.json(result);
   } catch (error) {

@@ -162,6 +162,15 @@ export async function listExpensesForExport(
 }
 
 export async function saveExpense(input: ExpenseInput, id?: string): Promise<Expense> {
+  if (
+    !input.store_id?.trim() ||
+    !Number.isFinite(input.amount) ||
+    input.amount <= 0 ||
+    !EXPENSE_CATEGORIES.includes(input.category) ||
+    !EXPENSE_METHODS.includes(input.payment_method)
+  ) {
+    throw new Error("invalid_expense");
+  }
   const supabase = createClient();
   const {
     data: { user },
@@ -200,12 +209,15 @@ export async function updateExpenseReceipt(id: string, receiptKey: string): Prom
 
 export async function deleteExpense(id: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("expenses")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", id)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("expense_not_found");
 }
 
 export async function archiveExpense(id: string): Promise<void> {

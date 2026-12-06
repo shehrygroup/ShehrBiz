@@ -254,11 +254,15 @@ export async function saveTaxCompany(input: TaxCompanyInput, id?: string): Promi
 
 export async function softDeleteTaxCompany(id: string): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("tax_companies")
     .update({ deleted_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("tax_company_not_found");
 }
 
 export async function searchTaxCompanies(query: string): Promise<TaxCompanyHit[]> {
@@ -403,27 +407,37 @@ export async function updateBillCredit(
   id: string,
   paymentStatus: BillPaymentStatus,
   paidAmount: number,
-  totalAmount: number,
 ): Promise<Bill> {
-  const supabase = createClient();
-  let status = paymentStatus;
-  let paid = round2(paidAmount);
-  if (status === "paid") paid = round2(totalAmount);
-  if (status === "unpaid") paid = 0;
-  if (status === "partial" && paid <= 0) status = "unpaid";
-  if (status === "partial" && paid >= totalAmount) {
-    status = "paid";
-    paid = round2(totalAmount);
+  if (
+    !id?.trim() ||
+    !Number.isFinite(paidAmount) ||
+    paidAmount < 0 ||
+    !["unpaid", "partial", "paid"].includes(paymentStatus)
+  ) {
+    throw new Error("invalid_bill_payment");
   }
 
+  const supabase = createClient();
+  const { error } = await supabase.rpc("settle_credit_bill", {
+    p_bill_id: id,
+    p_payment_status: paymentStatus,
+    p_paid_amount: round2(paidAmount),
+  });
+  if (error) throw error;
+  const saved = await getBillById(id);
+  if (!saved) throw new Error("bill_not_found");
+  return saved;
+}
+
+async function getBillById(id: string): Promise<Bill | null> {
+  const supabase = createClient();
   const { data, error } = await supabase
     .from("bills")
-    .update({ payment_status: status, paid_amount: paid })
-    .eq("id", id)
     .select(billColumns)
-    .single();
+    .eq("id", id)
+    .maybeSingle();
   if (error) throw error;
-  return asBill(data as Record<string, unknown>);
+  return data ? asBill(data as Record<string, unknown>) : null;
 }
 
 export async function getVatSummary(input: {

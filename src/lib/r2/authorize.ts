@@ -158,6 +158,14 @@ export async function authorizeR2ObjectKey(
     if (!emp.ok) {
       return { ok: false, status: 403, error: "Forbidden" };
     }
+    if (
+      action === "upload" &&
+      (objectKey === emp.photo_key ||
+        objectKey === emp.saudi_id_key ||
+        objectKey === emp.baladiya_key)
+    ) {
+      return { ok: false, status: 403, error: "Object already exists" };
+    }
     if (action === "delete") {
       const allowed =
         objectKey === emp.saudi_id_key ||
