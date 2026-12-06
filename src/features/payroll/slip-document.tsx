@@ -127,8 +127,8 @@ function Line({
     <View
       style={[
         styles.row,
-        last ? styles.rowLast : null,
-        net ? styles.netRow : null,
+        last ? styles.rowLast : undefined,
+        net ? styles.netRow : undefined,
       ]}
     >
       <Text style={net ? styles.netLabel : styles.label}>{label}</Text>
