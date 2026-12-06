@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { useReactToPrint } from "react-to-print";
 import { useLanguage } from "@/contexts/language-context";
 import {
@@ -60,6 +61,7 @@ export function LabelsDialog({
   const [selected, setSelected] = useState<Set<string>>(() => new Set(employees.map((e) => e.id)));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, false);
 
   useEffect(() => {
     let active = true;
@@ -129,8 +131,10 @@ export function LabelsDialog({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="labels-title"
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--erp-border)] bg-white shadow-xl"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { useReactToPrint } from "react-to-print";
 import { PrivateR2Image } from "@/components/media/private-r2-image";
 import { useLanguage } from "@/contexts/language-context";
@@ -64,6 +65,7 @@ export function IdCardDialog({
   const [qrPreview, setQrPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, saving);
 
   const name =
     dir === "rtl" && employee.name_ar ? employee.name_ar : employee.name_en;
@@ -173,7 +175,10 @@ export function IdCardDialog({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="id-card-title"
         onClick={(event) => event.stopPropagation()}
         className="w-full max-w-md rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"

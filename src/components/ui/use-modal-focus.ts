@@ -18,7 +18,11 @@ export function useModalFocus<T extends HTMLElement>(onClose: () => void, busy =
     if (!dialog) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const isTopDialog = () =>
-      Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).at(-1) === dialog;
+      Array.from(
+        document.querySelectorAll(
+          '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
+        ),
+      ).at(-1) === dialog;
     const focusable = () =>
       Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter(
         (element) => element.getClientRects().length > 0 && !element.closest("[inert]"),

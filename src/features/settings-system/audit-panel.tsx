@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { useLanguage } from "@/contexts/language-context";
 import { useRegisterPageExport } from "@/features/printing/export-context";
 import { listAuditLogs } from "./governance-api";
@@ -282,6 +283,7 @@ function AuditDetailDialog({
   onClose: () => void;
 }) {
   const { t } = useLanguage();
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, false);
   return (
     <div
       role="presentation"
@@ -289,8 +291,10 @@ function AuditDetailDialog({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="audit-detail-title"
         onClick={(event) => event.stopPropagation()}
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { ListPager } from "@/components/list-pager";
 import { useLanguage } from "@/contexts/language-context";
 import { riyadhToday } from "@/lib/expiry";
@@ -501,6 +502,7 @@ function CreditDialog({
   const [paid, setPaid] = useState(String(bill.paid_amount));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, saving);
 
   async function onSubmit() {
     setSaving(true);
@@ -521,8 +523,10 @@ function CreditDialog({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         className="w-full max-w-md space-y-4 rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
       >

@@ -437,6 +437,7 @@ export function ArchiveEmployeeDialog({
   const { t } = useLanguage();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, saving);
 
   async function confirm() {
     setSaving(true);
@@ -457,7 +458,10 @@ export function ArchiveEmployeeDialog({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="alertdialog"
+        aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="archive-employee-title"
         onClick={(event) => event.stopPropagation()}
         className="w-full max-w-md rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"

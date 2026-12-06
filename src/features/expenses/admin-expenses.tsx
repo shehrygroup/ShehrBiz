@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ListPager } from "@/components/list-pager";
 import { PrivateR2Image } from "@/components/media/private-r2-image";
@@ -368,41 +369,62 @@ export function AdminExpenses() {
       )}
 
       {deleteTarget && (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"
-          onClick={() => setDeleteTarget(null)}
-        >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
-          >
-            <h2 className="text-lg font-semibold text-slate-900">
-              {t.expenses.archiveTitle}
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">{t.expenses.archiveBody}</p>
-            <div className="mt-5 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="min-h-11 flex-1 rounded-xl border border-[var(--erp-border)] px-4 text-sm font-semibold text-slate-700"
-              >
-                {t.expenses.cancel}
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => void confirmDelete()}
-                className="min-h-11 flex-1 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {deleting ? t.common.loading : t.expenses.archive}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ExpenseArchiveConfirm
+          deleting={deleting}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => void confirmDelete()}
+        />
       )}
+    </div>
+  );
+}
+
+function ExpenseArchiveConfirm({
+  deleting,
+  onClose,
+  onConfirm,
+}: {
+  deleting: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useLanguage();
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, deleting);
+
+  return (
+    <div
+      role="presentation"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        role="alertdialog"
+        aria-modal="true"
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-md rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
+      >
+        <h2 className="text-lg font-semibold text-slate-900">{t.expenses.archiveTitle}</h2>
+        <p className="mt-2 text-sm text-slate-600">{t.expenses.archiveBody}</p>
+        <div className="mt-5 flex gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 flex-1 rounded-xl border border-[var(--erp-border)] px-4 text-sm font-semibold text-slate-700"
+          >
+            {t.expenses.cancel}
+          </button>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={onConfirm}
+            className="min-h-11 flex-1 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {deleting ? t.common.loading : t.expenses.archive}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

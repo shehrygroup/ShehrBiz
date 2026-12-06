@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { useLanguage } from "@/contexts/language-context";
 import { useRegisterPageExport } from "@/features/printing/export-context";
 import { TRASH_LIST_CAP } from "@/lib/list-page";
@@ -157,47 +158,76 @@ export function TrashPanel() {
       )}
 
       {confirmTarget ? (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"
-          onClick={() => !busy && setConfirmTarget(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="trash-restore-title"
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md space-y-4 rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
-          >
-            <h2 id="trash-restore-title" className="text-lg font-semibold text-slate-900">
-              {t.settings.trashRestoreTitle}
-            </h2>
-            <p className="text-sm text-slate-600">
-              {t.settings.trashRestoreBody
-                .replace("{label}", confirmTarget.label)
-                .replace("{table}", tableLabel(confirmTarget.table))}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setConfirmTarget(null)}
-                className="min-h-11 rounded-xl border border-[var(--erp-border)] px-4 text-sm font-medium text-slate-700 disabled:opacity-60"
-              >
-                {t.settings.cancel}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void onConfirmRestore()}
-                className="min-h-11 rounded-xl bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {busy ? t.common.loading : t.settings.trashRestore}
-              </button>
-            </div>
-          </div>
-        </div>
+        <TrashRestoreDialog
+          label={confirmTarget.label}
+          table={tableLabel(confirmTarget.table)}
+          busy={busy}
+          onClose={() => {
+            if (!busy) setConfirmTarget(null);
+          }}
+          onConfirm={() => void onConfirmRestore()}
+        />
       ) : null}
+    </div>
+  );
+}
+
+function TrashRestoreDialog({
+  label,
+  table,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  label: string;
+  table: string;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useLanguage();
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, busy);
+
+  return (
+    <div
+      role="presentation"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-labelledby="trash-restore-title"
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-md space-y-4 rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
+      >
+        <h2 id="trash-restore-title" className="text-lg font-semibold text-slate-900">
+          {t.settings.trashRestoreTitle}
+        </h2>
+        <p className="text-sm text-slate-600">
+          {t.settings.trashRestoreBody.replace("{label}", label).replace("{table}", table)}
+        </p>
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="min-h-11 rounded-xl border border-[var(--erp-border)] px-4 text-sm font-medium text-slate-700 disabled:opacity-60"
+          >
+            {t.settings.cancel}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onConfirm}
+            className="min-h-11 rounded-xl bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {busy ? t.common.loading : t.settings.trashRestore}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

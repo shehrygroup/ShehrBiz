@@ -150,6 +150,7 @@ export function CompanyArchiveDialog({
   const { t } = useLanguage();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const archiveRef = useModalFocus<HTMLDivElement>(onClose, saving);
 
   async function onConfirm() {
     setSaving(true);
@@ -170,8 +171,10 @@ export function CompanyArchiveDialog({
       onClick={onClose}
     >
       <div
+        ref={archiveRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         className="w-full max-w-md rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
       >

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { Trash2 } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { addTransaction, deleteTransaction, listTransactions } from "./api";
@@ -40,6 +41,7 @@ export function LedgerPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, saving);
 
   const [txnType, setTxnType] = useState<TxnType>("Capital");
   const [amount, setAmount] = useState("");
@@ -123,8 +125,10 @@ export function LedgerPanel({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--erp-border)] bg-white shadow-xl"
       >

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { ListPager } from "@/components/list-pager";
 import { useLanguage } from "@/contexts/language-context";
 import { useExportLoadState, useRegisterPageExport } from "@/features/printing/export-context";
@@ -267,6 +268,7 @@ function ApprovalReviewDialog({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, saving);
 
   async function onApprove() {
     const amount = Number(salary);
@@ -308,8 +310,10 @@ function ApprovalReviewDialog({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
       >

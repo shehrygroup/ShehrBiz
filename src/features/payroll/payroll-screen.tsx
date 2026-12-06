@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
@@ -808,42 +809,66 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
       )}
 
       {warning ? (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"
-          onClick={() => setWarning(false)}
-        >
-          <div
-            role="alertdialog"
-            aria-labelledby="payroll-warning-title"
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
-          >
-            <h2 id="payroll-warning-title" className="text-lg font-semibold text-slate-900">
-              {t.payroll.warningTitle}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {t.payroll.warningBody.replace("{period}", `${monthLabel(month)} ${year}`)}
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setWarning(false)}
-                className="min-h-11 rounded-xl border border-[var(--erp-border)] px-4 text-sm font-medium text-slate-700"
-              >
-                {t.payroll.cancel}
-              </button>
-              <button
-                type="button"
-                onClick={() => void generate()}
-                className="min-h-11 rounded-xl bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white"
-              >
-                {t.payroll.continue}
-              </button>
-            </div>
-          </div>
-        </div>
+        <PayrollOverwriteWarning
+          period={`${monthLabel(month)} ${year}`}
+          onClose={() => setWarning(false)}
+          onContinue={() => void generate()}
+        />
       ) : null}
+    </div>
+  );
+}
+
+function PayrollOverwriteWarning({
+  period,
+  onClose,
+  onContinue,
+}: {
+  period: string;
+  onClose: () => void;
+  onContinue: () => void;
+}) {
+  const { t } = useLanguage();
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, false);
+
+  return (
+    <div
+      role="presentation"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        role="alertdialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-labelledby="payroll-warning-title"
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-md rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
+      >
+        <h2 id="payroll-warning-title" className="text-lg font-semibold text-slate-900">
+          {t.payroll.warningTitle}
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          {t.payroll.warningBody.replace("{period}", period)}
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 rounded-xl border border-[var(--erp-border)] px-4 text-sm font-medium text-slate-700"
+          >
+            {t.payroll.cancel}
+          </button>
+          <button
+            type="button"
+            onClick={onContinue}
+            className="min-h-11 rounded-xl bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white"
+          >
+            {t.payroll.continue}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

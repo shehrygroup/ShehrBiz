@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -9,16 +9,13 @@ import { useModalFocus } from "./use-modal-focus";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
-const CREATE_DIALOGS = [
-  "src/features/employees/employee-dialogs.tsx",
-  "src/features/shops/shop-dialogs.tsx",
-  "src/features/vehicles/vehicle-dialogs.tsx",
-  "src/features/expenses/expense-form-dialog.tsx",
-  "src/features/settings-system/user-dialogs.tsx",
-  "src/features/stakeholders/stakeholder-dialogs.tsx",
-  "src/features/billing/company-dialogs.tsx",
-  "src/features/sales/admin-sales.tsx",
-];
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return sourceFiles(full);
+    return full.endsWith(".tsx") ? [full] : [];
+  });
+}
 
 function DialogHarness({
   label,
@@ -95,6 +92,16 @@ describe("useModalFocus", () => {
     expect(document.activeElement).toBe(dialog("top").querySelector("button"));
   });
 
+  it("closes an alert dialog on Escape when it is the top modal", async () => {
+    let closed = 0;
+    await render(createElement(DialogHarness, { label: "alert", onClose: () => closed++ }));
+    dialog("alert").setAttribute("role", "alertdialog");
+
+    press("Escape");
+
+    expect(closed).toBe(1);
+  });
+
   it("does not close while the dialog is busy", async () => {
     let closed = 0;
     await render(createElement(DialogHarness, { label: "busy", onClose: () => closed++, busy: true }));
@@ -122,14 +129,18 @@ describe("useModalFocus", () => {
   });
 });
 
-describe("create dialogs use the focus hook", () => {
-  it("attaches the shared Escape and focus trap to every create dialog", () => {
+describe("dialogs use the focus hook", () => {
+  it("attaches Escape and the focus trap to every dialog and alert dialog", () => {
     const root = path.resolve(__dirname, "../../..");
-    for (const file of CREATE_DIALOGS) {
-      const source = readFileSync(path.join(root, file), "utf8");
+    const dialogs = sourceFiles(path.join(root, "src")).filter((file) => {
+      const source = readFileSync(file, "utf8");
+      return source.includes('role="dialog"') || source.includes('role="alertdialog"');
+    });
+    expect(dialogs.length).toBeGreaterThan(0);
+    for (const file of dialogs) {
+      const source = readFileSync(file, "utf8");
       expect(source, file).toContain('from "@/components/ui/use-modal-focus"');
       expect(source, file).toContain("useModalFocus");
-      expect(source, file).toContain("ref={dialogRef}");
       expect(source, file).toContain("tabIndex={-1}");
     }
   });
