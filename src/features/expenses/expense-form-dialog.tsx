@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { useLanguage } from "@/contexts/language-context";
 import { PhotoField } from "@/components/media/photo-field";
 import { deleteR2Object, uploadEntityImage } from "@/lib/r2/upload-client";
@@ -46,6 +47,7 @@ export function ExpenseFormDialog({
   const [pendingReceiptExpense, setPendingReceiptExpense] = useState<Expense | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLFormElement>(onClose, saving);
 
   async function uploadReceipt(saved: Expense, file: File): Promise<Expense> {
     const key = await uploadEntityImage({
@@ -149,8 +151,10 @@ export function ExpenseFormDialog({
       onClick={onClose}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         data-testid="expense-form-dialog"
         onSubmit={onSubmit}
         onClick={(event) => event.stopPropagation()}

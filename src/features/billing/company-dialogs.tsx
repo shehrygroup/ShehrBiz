@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { useLanguage } from "@/contexts/language-context";
 import { saveTaxCompany, softDeleteTaxCompany } from "./api";
 import type { TaxCompany, TaxCompanyInput } from "./types";
@@ -29,6 +30,7 @@ export function CompanyFormDialog({
   const [salesperson, setSalesperson] = useState(company?.salesperson_phone ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLFormElement>(onClose, saving);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -65,8 +67,10 @@ export function CompanyFormDialog({
       onClick={onClose}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onSubmit={onSubmit}
         onClick={(event) => event.stopPropagation()}
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"

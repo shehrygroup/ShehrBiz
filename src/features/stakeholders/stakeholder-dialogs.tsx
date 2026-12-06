@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { useLanguage } from "@/contexts/language-context";
 import { saveStakeholder, softDeleteStakeholder } from "./api";
 import type { ShopOption, Stakeholder, StakeholderInput } from "./types";
@@ -29,6 +30,7 @@ export function StakeholderFormDialog({
   const [storeIds, setStoreIds] = useState<string[]>(stakeholder?.associated_store_ids ?? []);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLFormElement>(onClose, saving);
 
   function toggleStore(id: string) {
     setStoreIds((current) =>
@@ -69,8 +71,10 @@ export function StakeholderFormDialog({
       onClick={onClose}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onSubmit={onSubmit}
         onClick={(event) => event.stopPropagation()}
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"

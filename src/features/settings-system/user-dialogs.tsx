@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { useLanguage } from "@/contexts/language-context";
 import type { AppRole } from "@/lib/auth/roles";
 import { archiveUser, createUser, updateUser } from "./api";
@@ -37,6 +38,7 @@ export function UserFormDialog({
   const [active, setActive] = useState(user?.is_active ?? true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLFormElement>(onClose, saving);
 
   const orphanStoreId =
     user?.assigned_store_id && !shops.some((shop) => shop.id === user.assigned_store_id)
@@ -115,8 +117,10 @@ export function UserFormDialog({
       onClick={onClose}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         onSubmit={(event) => void onSubmit(event)}
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"

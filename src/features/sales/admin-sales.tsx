@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { AdminReconPanel } from "@/features/cash-handover/admin-recon-panel";
 import { useLanguage } from "@/contexts/language-context";
 import { useExportLoadState, useRegisterPageExport } from "@/features/printing/export-context";
@@ -273,6 +274,7 @@ function SaleEditor({
   const [notice, setNotice] = useState<string | null>(sale ? null : null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose, saving);
 
   useEffect(() => {
     if (sale || !storeId) return;
@@ -330,8 +332,10 @@ function SaleEditor({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"
       >

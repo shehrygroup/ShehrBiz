@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useModalFocus } from "@/components/ui/use-modal-focus";
 import { PhotoField } from "@/components/media/photo-field";
 import { useLanguage } from "@/contexts/language-context";
 import { deleteR2Object, uploadEntityImage } from "@/lib/r2/upload-client";
@@ -54,6 +55,7 @@ export function VehicleFormDialog({
   const [operatingFile, setOperatingFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus<HTMLFormElement>(onClose, saving);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -176,8 +178,10 @@ export function VehicleFormDialog({
       onClick={onClose}
     >
       <form
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         onSubmit={onSubmit}
         onClick={(event) => event.stopPropagation()}
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--erp-border)] bg-white p-5 shadow-xl"

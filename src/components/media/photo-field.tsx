@@ -98,10 +98,7 @@ export function PhotoField({
     setCropSource(URL.createObjectURL(file));
   }
 
-  async function handleCrop(
-    blob: Blob,
-    _dimensions: { width: number; height: number },
-  ) {
+  async function handleCrop(blob: Blob) {
     if (!mountedRef.current) return;
     setCompressing(true);
     setError(null);
@@ -197,7 +194,7 @@ export function PhotoField({
             setCropSource(null);
             setError(null);
           }}
-          onApply={(blob, dimensions) => void handleCrop(blob, dimensions)}
+          onApply={(blob) => void handleCrop(blob)}
         />
       ) : null}
       {cameraOpen ? (
