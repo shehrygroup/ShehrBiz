@@ -5,12 +5,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
+import { getInstitutionSettings } from "@/features/settings-system/api";
+import { createClient } from "@/lib/supabase/client";
+import { EmployeeAdvances } from "@/features/advances/employee-advances";
+import { EmployeeTransfers } from "@/features/transfers/employee-transfers";
+import { canExportEmployeeDocuments, type EmployeeDocLabels } from "./employee-document-pack";
+import {
+  downloadEmployeeProfilePdf,
+  downloadMandoobPackPdf,
+} from "./employee-documents-pdf";
 import { getEmployee } from "./api";
 import { bankOptionLabel } from "./saudi-banks";
 import { EmployeePhotoSlot } from "./employee-card";
 import { ArchiveEmployeeDialog, EmployeeFormDialog } from "./employee-dialogs";
-import { EmployeeAdvances } from "@/features/advances/employee-advances";
-import { EmployeeTransfers } from "@/features/transfers/employee-transfers";
 import type { Employee } from "./types";
 
 export function EmployeeDetails({ id }: { id: string }) {
@@ -21,6 +28,8 @@ export function EmployeeDetails({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [canExport, setCanExport] = useState(false);
+  const [exporting, setExporting] = useState<"profile" | "mandoob" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +49,80 @@ export function EmployeeDetails({ id }: { id: string }) {
       active = false;
     };
   }, [id, t.employees.loadError, t.employees.notFound]);
+
+  useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (!data.user) return null;
+        return supabase
+          .from("user_profiles")
+          .select("role")
+          .eq("id", data.user.id)
+          .maybeSingle();
+      })
+      .then((result) => {
+        if (!active) return;
+        const role = result && "data" in result ? result.data?.role : null;
+        setCanExport(canExportEmployeeDocuments(typeof role === "string" ? role : null));
+      })
+      .catch(() => {
+        if (active) setCanExport(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function documentLabels(): EmployeeDocLabels {
+    return {
+      profileTitle: t.employees.profilePdfTitle,
+      packTitle: t.employees.mandoobTitle,
+      code: t.employees.code,
+      nameEn: t.employees.nameEn,
+      nameAr: t.employees.nameAr,
+      shop: t.employees.shop,
+      job: t.employees.job,
+      phone: t.employees.phone,
+      email: t.employees.email,
+      joining: t.employees.joining,
+      iqama: t.employees.iqama,
+      iqamaExpiry: t.employees.iqamaExpiry,
+      baladiyaExpiry: t.employees.baladiyaExpiry,
+      bank: t.employees.bank,
+      bankCode: t.employees.bankCode,
+      iban: t.employees.iban,
+      employer: t.employees.employer,
+      employerPhone: t.employees.employerPhone,
+      careOf: t.employees.careOf,
+      passport: t.employees.passportDoc,
+      iqamaCard: t.employees.iqamaCard,
+      baladiyaCard: t.employees.baladiyaCard,
+      missing: t.employees.docMissing,
+    };
+  }
+
+  async function exportDocument(kind: "profile" | "mandoob") {
+    if (!employee || !canExport) return;
+    setExporting(kind);
+    setError(null);
+    try {
+      const institution = await getInstitutionSettings();
+      const labels = documentLabels();
+      const locale = dir === "rtl" ? "ar" : "en";
+      if (kind === "profile") {
+        await downloadEmployeeProfilePdf(employee, labels, locale, institution);
+      } else {
+        await downloadMandoobPackPdf(employee, labels, locale, institution);
+      }
+    } catch {
+      setError(t.employees.docError);
+    } finally {
+      setExporting(null);
+    }
+  }
 
   if (loading) {
     return <p className="text-sm text-slate-500">{t.common.loading}</p>;
@@ -109,6 +192,26 @@ export function EmployeeDetails({ id }: { id: string }) {
           )}
         </dl>
         <div className="flex flex-wrap gap-2">
+          {canExport ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void exportDocument("profile")}
+                disabled={exporting !== null}
+                className="min-h-11 rounded-xl bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {exporting === "profile" ? t.common.loading : t.employees.profilePdf}
+              </button>
+              <button
+                type="button"
+                onClick={() => void exportDocument("mandoob")}
+                disabled={exporting !== null}
+                className="min-h-11 rounded-xl border border-[var(--erp-primary)] px-4 text-sm font-semibold text-[var(--erp-primary)] disabled:opacity-60"
+              >
+                {exporting === "mandoob" ? t.common.loading : t.employees.mandoobPdf}
+              </button>
+            </>
+          ) : null}
           <button
             type="button"
             onClick={() => setEditing(true)}
