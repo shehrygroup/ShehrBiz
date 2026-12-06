@@ -121,34 +121,43 @@ export function EmployeesScreen() {
     };
   }, [beginExportLoad, markExportFailed, markExportLoaded, query, statusFilter, storeFilter, exportTick]);
 
+  const hasFilters = Boolean(query.trim() || statusFilter || storeFilter);
+
   useRegisterPageExport(
-    () => exportReady ? ({
-      title: t.admin.menu.employees,
-      filename: "employees",
-      columns: [
-        { key: "code", header: t.employees.code },
-        { key: "name", header: t.employees.nameEn },
-        { key: "phone", header: t.employees.phone },
-        { key: "email", header: t.employees.email },
-        { key: "job", header: t.employees.job },
-        { key: "shop", header: t.employees.shop },
-        { key: "status", header: t.employees.status },
-      ],
-      rows: exportRows.map((row) => ({
-        code: row.employee_code,
-        name: row.name_en,
-        phone: row.phone,
-        email: row.email,
-        job: row.job_position,
-        shop: row.store?.name_en ?? "",
-        status: row.employment_status,
-      })),
-    }) : null,
+    () =>
+      exportReady
+        ? {
+            title: t.admin.menu.employees,
+            filename: "employees-report",
+            subtitle: `${exportRows.length} employee(s)${
+              hasFilters ? " · Filtered view" : ""
+            }`,
+            summary: [
+              { label: "Employees", value: String(exportRows.length) },
+            ],
+            columns: [
+              { key: "code", header: t.employees.code },
+              { key: "name", header: t.employees.nameEn, weight: 1.4 },
+              { key: "phone", header: t.employees.phone },
+              { key: "email", header: t.employees.email, weight: 1.3 },
+              { key: "job", header: t.employees.job },
+              { key: "shop", header: t.employees.shop },
+              { key: "status", header: t.employees.status },
+            ],
+            rows: exportRows.map((row) => ({
+              code: row.employee_code,
+              name: row.name_en,
+              phone: row.phone,
+              email: row.email,
+              job: row.job_position,
+              shop: row.store?.name_en ?? "",
+              status: row.employment_status,
+            })),
+          }
+        : null,
     undefined,
     () => exportError,
   );
-
-  const hasFilters = Boolean(query.trim() || statusFilter || storeFilter);
 
   return (
     <div className="space-y-4">

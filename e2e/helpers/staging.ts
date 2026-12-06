@@ -15,6 +15,7 @@ export type StagingConfig = {
   expectedRef: string;
   bucket: string;
   expectedBucket: string;
+  hasR2: boolean;
   adminEmail: string;
   adminPassword: string;
   userEmail: string;
@@ -57,15 +58,11 @@ export function loadStagingEnvFromFile(): void {
 
 export function runStagingConfigCheck(): { ok: boolean; output: string } {
   loadStagingEnvFromFile();
-  const result = spawnSync(
-    process.execPath,
-    ["--env-file=.env.staging.local", "scripts/check-staging-config.mjs"],
-    {
-      cwd: root,
-      encoding: "utf8",
-      env: process.env,
-    },
-  );
+  const result = spawnSync(process.execPath, ["scripts/check-staging-config.mjs"], {
+    cwd: root,
+    encoding: "utf8",
+    env: process.env,
+  });
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
   return { ok: result.status === 0, output };
 }
@@ -80,6 +77,15 @@ export function getStagingConfig(): StagingConfig | null {
     readEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
   const serviceRoleKey =
     readEnv("SUPABASE_SERVICE_ROLE_KEY") || readEnv("SUPABASE_SECRET_KEY");
+  const bucket = readEnv("R2_BUCKET_NAME");
+  const expectedBucket = readEnv("STAGING_EXPECTED_R2_BUCKET_NAME");
+  const hasR2 = Boolean(
+    readEnv("R2_ACCOUNT_ID") &&
+      readEnv("R2_ACCESS_KEY_ID") &&
+      readEnv("R2_SECRET_ACCESS_KEY") &&
+      bucket &&
+      expectedBucket,
+  );
 
   return {
     appEnv: readEnv("APP_ENV"),
@@ -88,8 +94,9 @@ export function getStagingConfig(): StagingConfig | null {
     anonKey,
     serviceRoleKey,
     expectedRef: readEnv("STAGING_EXPECTED_SUPABASE_PROJECT_REF"),
-    bucket: readEnv("R2_BUCKET_NAME"),
-    expectedBucket: readEnv("STAGING_EXPECTED_R2_BUCKET_NAME"),
+    bucket,
+    expectedBucket,
+    hasR2,
     adminEmail: readEnv("STAGING_TEST_ADMIN_EMAIL"),
     adminPassword: readEnv("STAGING_TEST_ADMIN_PASSWORD"),
     userEmail: readEnv("STAGING_TEST_USER_EMAIL"),
@@ -97,20 +104,25 @@ export function getStagingConfig(): StagingConfig | null {
   };
 }
 
-export function createStagingAdminClient(config: StagingConfig): SupabaseClient {
-  return createClient(config.supabaseUrl, config.serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
-
-export function createStagingAnonClient(config: StagingConfig): SupabaseClient {
+function createAnonClient(config: StagingConfig): SupabaseClient {
   return createClient(config.supabaseUrl, config.anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
 
+/** Prefer signed-in admin over sb_secret for table reads — new secret keys may lack table GRANTs. */
+export async function signInAdmin(config: StagingConfig): Promise<SupabaseClient> {
+  const client = createAnonClient(config);
+  const { error } = await client.auth.signInWithPassword({
+    email: config.adminEmail,
+    password: config.adminPassword,
+  });
+  if (error) throw error;
+  return client;
+}
+
 export async function signInStoreUser(config: StagingConfig): Promise<SupabaseClient> {
-  const client = createStagingAnonClient(config);
+  const client = createAnonClient(config);
   const { error } = await client.auth.signInWithPassword({
     email: config.userEmail,
     password: config.userPassword,
@@ -120,10 +132,10 @@ export async function signInStoreUser(config: StagingConfig): Promise<SupabaseCl
 }
 
 export async function softDeleteEmployee(
-  admin: SupabaseClient,
+  client: SupabaseClient,
   employeeId: string,
 ): Promise<void> {
-  const { error } = await admin
+  const { error } = await client
     .from("employees")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", employeeId)

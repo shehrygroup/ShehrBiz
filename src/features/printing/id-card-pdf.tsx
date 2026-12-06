@@ -157,7 +157,16 @@ function IdCardDocument({ card }: { card: IdCardPdfInput }) {
     Number(layout.show_email && Boolean(card.email)) +
     Number(layout.show_iqama && Boolean(card.iqama));
   const sparseText = detailCount === 0 && !company;
-  const textTopMm = sparseText ? 41 : detailCount <= 2 ? 43 : 45;
+  const denseText = detailCount >= 4;
+  const textTopMm = sparseText ? 41 : denseText ? 44 : detailCount <= 2 ? 43 : 45;
+  const lineStyle = denseText
+    ? { ...styles.line, fontSize: 6.5, marginTop: 1 }
+    : styles.line;
+  const nameStyle = sparseText
+    ? styles.nameSparse
+    : denseText
+      ? { ...styles.name, fontSize: 9.5, marginBottom: 2 }
+      : styles.name;
 
   return (
     <Document>
@@ -176,17 +185,21 @@ function IdCardDocument({ card }: { card: IdCardPdfInput }) {
         </View>
         <View style={[styles.textBlock, { top: textTopMm * MM }]}>
           {company ? <Text style={styles.company}>{company}</Text> : null}
-          <Text style={styles.code}>{card.code}</Text>
-          <Text style={sparseText ? styles.nameSparse : styles.name}>{card.name}</Text>
+          <Text style={denseText ? { ...styles.code, fontSize: 6.5 } : styles.code}>
+            {card.code}
+          </Text>
+          <Text style={nameStyle}>{card.name}</Text>
           {layout.show_job && card.job ? (
-            <View style={styles.rolePill}>
-              <Text style={styles.roleText}>{card.job}</Text>
+            <View style={denseText ? { ...styles.rolePill, paddingVertical: 1.5 } : styles.rolePill}>
+              <Text style={denseText ? { ...styles.roleText, fontSize: 6.5 } : styles.roleText}>
+                {card.job}
+              </Text>
             </View>
           ) : null}
-          {layout.show_shop && card.shop ? <Text style={styles.line}>{card.shop}</Text> : null}
-          {layout.show_phone && card.phone ? <Text style={styles.line}>{card.phone}</Text> : null}
-          {layout.show_email && card.email ? <Text style={styles.line}>{card.email}</Text> : null}
-          {layout.show_iqama && card.iqama ? <Text style={styles.line}>{card.iqama}</Text> : null}
+          {layout.show_shop && card.shop ? <Text style={lineStyle}>{card.shop}</Text> : null}
+          {layout.show_phone && card.phone ? <Text style={lineStyle}>{card.phone}</Text> : null}
+          {layout.show_email && card.email ? <Text style={lineStyle}>{card.email}</Text> : null}
+          {layout.show_iqama && card.iqama ? <Text style={lineStyle}>{card.iqama}</Text> : null}
         </View>
         {card.qrDataUrl ? (
           <View style={styles.qrBox}>

@@ -188,6 +188,11 @@ export function LabelsDialog({
                   </p>
                 )}
               </div>
+              <p className="text-sm tabular-nums text-slate-500">
+                {t.labels.thermalSize
+                  .replace("{w}", String(settings.width_mm || 70))
+                  .replace("{h}", String(settings.height_mm || 25.4))}
+              </p>
 
               <div className="flex flex-wrap gap-2">
                 <button
@@ -244,12 +249,19 @@ export function LabelsDialog({
           <div className="pointer-events-none absolute -left-[9999px] top-0" aria-hidden>
             <div ref={printRef}>
               {mode === "a4_33" ? (
-                <A4LabelSheet employees={chosen} startIndex={startIndex} />
+                <A4LabelSheet
+                  employees={chosen}
+                  startIndex={startIndex}
+                  widthMm={settings.width_mm || 70}
+                  heightMm={settings.height_mm || 25.4}
+                  preferArabic={dir === "rtl"}
+                />
               ) : (
                 <ThermalLabelStrip
                   employees={chosen}
                   widthMm={settings.width_mm || 70}
                   heightMm={settings.height_mm || 25.4}
+                  preferArabic={dir === "rtl"}
                 />
               )}
             </div>

@@ -126,26 +126,54 @@ export function AdminExpenses() {
   );
 
   useRegisterPageExport(
-    () => exportReady ? ({
-      title: t.admin.menu.expenses,
-      filename: "expenses",
-      columns: [
-        { key: "date", header: t.expenses.date },
-        { key: "shop", header: t.expenses.shop },
-        { key: "category", header: t.expenses.category },
-        { key: "method", header: t.expenses.method },
-        { key: "amount", header: t.expenses.amount },
-        { key: "notes", header: t.expenses.notes },
-      ],
-      rows: exportRows.map((row) => ({
-        date: row.expense_date,
-        shop: row.store?.name_en ?? "",
-        category: categoryLabel(row.category, t.expenses),
-        method: row.payment_method ? methodLabel(row.payment_method as ExpenseMethod, t.expenses) : "",
-        amount: money(row.amount),
-        notes: row.notes ?? "",
-      })),
-    }) : null,
+    () => {
+      if (!exportReady) return null;
+      let total = 0;
+      const rows = exportRows.map((row) => {
+        total += Number(row.amount) || 0;
+        return {
+          date: row.expense_date,
+          shop: row.store?.name_en ?? "",
+          category: categoryLabel(row.category, t.expenses),
+          method: row.payment_method
+            ? methodLabel(row.payment_method as ExpenseMethod, t.expenses)
+            : "",
+          amount: money(row.amount),
+          notes: row.notes ?? "",
+        };
+      });
+      const filterBits = [
+        storeFilter ? "store" : null,
+        fromDate || toDate ? "date range" : null,
+        query.trim() ? "search" : null,
+      ].filter(Boolean);
+      return {
+        title: t.admin.menu.expenses,
+        filename: "expenses-report",
+        subtitle: `${rows.length} row(s)${filterBits.length ? ` · Filters: ${filterBits.join(", ")}` : ""}`,
+        summary: [
+          { label: "Rows", value: String(rows.length) },
+          { label: t.expenses.amount, value: money(total) },
+        ],
+        columns: [
+          { key: "date", header: t.expenses.date },
+          { key: "shop", header: t.expenses.shop, weight: 1.3 },
+          { key: "category", header: t.expenses.category },
+          { key: "method", header: t.expenses.method },
+          { key: "amount", header: t.expenses.amount, align: "right" },
+          { key: "notes", header: t.expenses.notes, weight: 1.4 },
+        ],
+        rows,
+        totals: {
+          date: "Totals",
+          shop: String(rows.length),
+          category: "",
+          method: "",
+          amount: money(total),
+          notes: "",
+        },
+      };
+    },
     undefined,
     () => exportError,
   );

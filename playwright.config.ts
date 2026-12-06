@@ -22,7 +22,6 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   use: {
     ...devices["Desktop Chrome"],
-    // Use the locally installed Chrome channel to avoid downloading Playwright's Chromium bundle.
     channel: "chrome",
     baseURL,
     trace: "off",
@@ -36,16 +35,24 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       ...process.env,
+      APP_ENV: "staging",
       ...(staging
         ? {
-            APP_ENV: "staging",
             NEXT_PUBLIC_SUPABASE_URL: staging.supabaseUrl,
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: staging.anonKey,
             NEXT_PUBLIC_SUPABASE_ANON_KEY: staging.anonKey,
+            SUPABASE_SECRET_KEY: staging.serviceRoleKey,
             SUPABASE_SERVICE_ROLE_KEY: staging.serviceRoleKey,
-            R2_BUCKET_NAME: staging.bucket,
+            ...(staging.hasR2
+              ? {
+                  R2_BUCKET_NAME: staging.bucket,
+                  R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
+                  R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+                  R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+                }
+              : {}),
           }
         : {}),
-      // Prefer an explicit staging file when present; otherwise Next loads local .env.local.
       ...(hasStagingEnvFile() ? { APP_ENV: "staging" } : {}),
     },
   },

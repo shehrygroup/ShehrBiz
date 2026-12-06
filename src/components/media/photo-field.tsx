@@ -100,26 +100,16 @@ export function PhotoField({
 
   async function handleCrop(
     blob: Blob,
-    dimensions: { width: number; height: number },
+    _dimensions: { width: number; height: number },
   ) {
     if (!mountedRef.current) return;
     setCompressing(true);
+    setError(null);
     try {
       const maxBytes = getWebpPreset(preset).maxBytes;
-      let result: CompressResult = {
-        blob,
-        quality: 0.96,
-        width: dimensions.width,
-        height: dimensions.height,
-        bytes: blob.size,
-      };
-      try {
-        const compression = await compressToWebpDetailed(blob, preset);
-        if (compression.bytes <= result.bytes) result = compression;
-      } catch (compressionError) {
-        if (result.bytes > maxBytes) throw compressionError;
-      }
-      if (result.bytes > maxBytes) {
+      // Always run the WebP budget pass so size/quality/dimensions stay accurate.
+      const result: CompressResult = await compressToWebpDetailed(blob, preset);
+      if (result.bytes > maxBytes || result.blob.type !== "image/webp") {
         throw new Error("Compressed image exceeds the configured size limit");
       }
       const compressed = new File([result.blob], "photo.webp", {
@@ -160,21 +150,36 @@ export function PhotoField({
 
   const activePreview = preview?.file === pendingFile ? preview : null;
   const canClear = Boolean(clearLabel && onClear && (objectKey || pendingFile));
+  const previewAspect =
+    initialCropProfile === "passport" || preset === "passport"
+      ? "35 / 45"
+      : initialCropProfile === "idCard"
+        ? "85.6 / 54"
+        : initialCropProfile === "profile"
+          ? "1 / 1"
+          : "4 / 3";
 
   return (
     <div className="space-y-2">
       <span className="text-sm font-medium text-slate-700">{label}</span>
-      <div className="overflow-hidden rounded-xl border border-[var(--erp-border)] bg-slate-50">
+      <div
+        className="mx-auto w-full max-w-[220px] overflow-hidden rounded-xl border border-[var(--erp-border)] bg-slate-50"
+        style={{ aspectRatio: previewAspect }}
+      >
         {activePreview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={activePreview.url} alt="" className="h-36 w-full object-cover" />
+          <img
+            src={activePreview.url}
+            alt=""
+            className="h-full w-full object-contain"
+          />
         ) : (
           <PrivateR2Image
             objectKey={objectKey}
             alt={label}
-            className="h-36 w-full"
+            className="h-full w-full object-contain"
             fallback={
-              <div className="flex h-36 items-center justify-center px-4 text-center text-sm text-slate-500">
+              <div className="flex h-full items-center justify-center px-4 text-center text-sm text-slate-500">
                 {pendingLabel}
               </div>
             }

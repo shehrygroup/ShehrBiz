@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { useRegisterPageExport } from "@/features/printing/export-context";
+import { downloadXlsx } from "@/features/printing/xlsx";
 import { getInstitutionSettings } from "@/features/settings-system/api";
+import type { InstitutionSettings } from "@/features/settings-system/types";
 import { whatsAppUrl } from "@/features/dashboard/calc";
 import { buildDrafts, listSavedPayroll, savePayroll } from "./api";
 import {
@@ -14,12 +16,17 @@ import {
   money,
   netPay,
   parseMoney,
-  round2,
 } from "./calc";
 import {
   buildSalarySlipWhatsAppText,
   logSalaryNotification,
 } from "./notification-logs";
+import {
+  buildSalaryReport,
+  salaryReportExportColumns,
+  salaryReportExportRows,
+} from "./salary-report";
+import { downloadSalaryReportPdf } from "./salary-report-pdf";
 import { downloadSalarySlipPdf } from "./slip-pdf";
 import type { PayrollDraft } from "./types";
 
@@ -103,10 +110,22 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
   const [slippingId, setSlippingId] = useState<string | null>(null);
   const [whatsappId, setWhatsappId] = useState<string | null>(null);
   const [whatsappNote, setWhatsappNote] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const institutionRef = useRef<InstitutionSettings | null | undefined>(undefined);
 
   const periodYear = Number(year);
   const periodMonth = Number(month);
   const periodReady = Number.isInteger(periodYear) && periodYear >= 2000 && periodMonth >= 1 && periodMonth <= 12;
+
+  async function loadInstitution(): Promise<InstitutionSettings | null> {
+    if (institutionRef.current !== undefined) return institutionRef.current;
+    try {
+      institutionRef.current = await getInstitutionSettings();
+    } catch {
+      institutionRef.current = null;
+    }
+    return institutionRef.current;
+  }
 
   useEffect(() => {
     if (!periodReady) return;
@@ -165,14 +184,16 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     }
   }
 
-  function parsedRows(): PayrollDraft[] | null {
+  const parsedRows = useMemo((): PayrollDraft[] | null => {
     const next: PayrollDraft[] = [];
     for (const row of rows) {
       const base = parseMoney(row.base);
       const bonus = parseMoney(row.bonus);
       const advances = parseMoney(row.advances);
       const deductions = parseMoney(row.deductions);
-      if (base === null || bonus === null || advances === null || deductions === null) return null;
+      if (base === null || bonus === null || advances === null || deductions === null) {
+        return null;
+      }
       next.push({
         employeeId: row.employeeId,
         employeeCode: row.employeeCode,
@@ -193,12 +214,28 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
       });
     }
     return next;
-  }
+  }, [rows]);
+
+  const monthLabel = (value: string) => {
+    const index = Number(value) - 1;
+    const key = MONTH_KEYS[index];
+    return key ? t.payroll[key] : value;
+  };
+
+  const periodLabel = `${monthLabel(month)} ${year}`;
+
+  const salaryReport = useMemo(() => {
+    if (!parsedRows || !periodReady) return null;
+    return buildSalaryReport(parsedRows, {
+      year: periodYear,
+      month: periodMonth,
+      label: periodLabel,
+    });
+  }, [parsedRows, periodLabel, periodMonth, periodReady, periodYear]);
 
   async function onSave() {
     if (!periodReady) return;
-    const payload = parsedRows();
-    if (!payload) {
+    if (!parsedRows) {
       setError(t.payroll.amountInvalid);
       return;
     }
@@ -206,7 +243,7 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     setError(null);
     setSaved(false);
     try {
-      await savePayroll(periodYear, periodMonth, payload);
+      await savePayroll(periodYear, periodMonth, parsedRows);
       const refreshed = await listSavedPayroll(periodYear, periodMonth);
       setRows(refreshed.map(toEditor));
       setSaved(true);
@@ -245,7 +282,7 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     setSlippingId(row.employeeId);
     setError(null);
     try {
-      const institution = await getInstitutionSettings();
+      const institution = await loadInstitution();
       const code = row.employeeCode ?? row.employeeId;
       await downloadSalarySlipPdf(
         {
@@ -269,6 +306,39 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     }
   }
 
+  async function downloadReportPdf() {
+    if (!salaryReport || salaryReport.rows.length === 0) {
+      setError(t.payroll.reportEmpty);
+      return;
+    }
+    setReporting(true);
+    setError(null);
+    try {
+      const institution = await loadInstitution();
+      await downloadSalaryReportPdf(salaryReport, institution, {
+        title: t.payroll.reportTitle,
+        headcount: t.payroll.reportHeadcount,
+        base: t.payroll.base,
+        bonus: t.payroll.bonus,
+        advances: t.payroll.advances,
+        deductions: t.payroll.deductions,
+        net: t.payroll.net,
+        code: "Employee ID",
+        name: t.payroll.employee,
+        iqama: "Iqama/ID",
+        bankCode: "Bank Code",
+        iban: "IBAN",
+        totals: t.payroll.reportTotals,
+        generated: t.payroll.reportGenerated,
+        formula: t.payroll.reportFormula,
+      });
+    } catch {
+      setError(t.payroll.reportError);
+    } finally {
+      setReporting(false);
+    }
+  }
+
   async function openWhatsAppSlip(row: EditorRow) {
     if (!row.saved || !periodReady) return;
     const phone = row.phone?.trim() ?? "";
@@ -288,7 +358,7 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     setError(null);
     setWhatsappNote(null);
     try {
-      const institution = await getInstitutionSettings();
+      const institution = await loadInstitution();
       const company =
         institution?.company_name_en || institution?.company_name_ar || "ShehryBiz";
       const period = `${ENGLISH_MONTHS[periodMonth - 1]} ${periodYear}`;
@@ -320,18 +390,25 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
     }
   }
 
-  function downloadCsv() {
-    const payload = parsedRows();
-    if (!payload) {
-      setError(t.payroll.amountInvalid);
-      return;
-    }
+  function mudadFilename(ext: "csv" | "xlsx") {
+    return `payroll-mudad-${periodYear}-${String(periodMonth).padStart(2, "0")}.${ext}`;
+  }
+
+  function warnMudadGaps() {
     const incomplete = mudadIncomplete(rows);
     if (incomplete > 0) {
       setError(t.payroll.mudadWarning.replace("{n}", String(incomplete)));
     } else {
       setError(null);
     }
+  }
+
+  function downloadCsv() {
+    if (!salaryReport || salaryReport.rows.length === 0) {
+      setError(t.payroll.reportEmpty);
+      return;
+    }
+    warnMudadGaps();
     const header = [
       "Employee ID",
       "Iqama/ID",
@@ -343,48 +420,40 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
       "Deductions",
       "Net Salary",
     ];
-    const lines = payload.map((row) => {
-      const basic = round2(row.base);
-      const bonus = round2(row.bonus);
-      const advances = round2(row.advances);
-      const deductions = round2(row.deductions);
-      const net = netPay(basic, bonus, advances, deductions);
-      return [
-        row.employeeCode ?? "",
-        row.iqama ?? "",
-        row.bankCode ?? "",
-        row.iban ?? "",
-        money(basic),
-        money(bonus),
-        money(advances),
-        money(deductions),
-        money(net),
+    const lines = salaryReport.rows.map((row) =>
+      [
+        row.employeeCode,
+        row.iqama,
+        row.bankCode,
+        row.iban,
+        money(row.base),
+        money(row.bonus),
+        money(row.advances),
+        money(row.deductions),
+        money(row.net),
       ]
         .map(csvEscape)
-        .join(",");
-    });
+        .join(","),
+    );
     const csv = [header.join(","), ...lines].join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `payroll-mudad-${periodYear}-${String(periodMonth).padStart(2, "0")}.csv`;
+    link.download = mudadFilename("csv");
     link.click();
     URL.revokeObjectURL(url);
   }
 
-  const monthLabel = (value: string) => {
-    const index = Number(value) - 1;
-    const key = MONTH_KEYS[index];
-    return key ? t.payroll[key] : value;
-  };
-
-  useRegisterPageExport(() => {
-    const payload = parsedRows();
-    if (!payload || payload.length === 0) return null;
-    return {
-      title: `${t.payroll.title} ${monthLabel(month)} ${year}`,
-      filename: `payroll-mudad-${year}-${String(month).padStart(2, "0")}`,
+  function downloadExcel() {
+    if (!salaryReport || salaryReport.rows.length === 0) {
+      setError(t.payroll.reportEmpty);
+      return;
+    }
+    warnMudadGaps();
+    downloadXlsx({
+      title: `${t.payroll.reportTitle} · ${periodLabel}`,
+      filename: mudadFilename("xlsx").replace(/\.xlsx$/, ""),
       columns: [
         { key: "code", header: "Employee ID" },
         { key: "iqama", header: "Iqama/ID" },
@@ -397,29 +466,74 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
         { key: "deductions", header: "Deductions" },
         { key: "net", header: "Net Salary" },
       ],
-      rows: payload.map((row) => {
-        const basic = round2(row.base);
-        const bonus = round2(row.bonus);
-        const advances = round2(row.advances);
-        const deductions = round2(row.deductions);
-        const net = netPay(basic, bonus, advances, deductions);
-        return {
-          code: row.employeeCode ?? "",
-          iqama: excelText(row.iqama ?? ""),
-          bankCode: row.bankCode ?? "",
-          iban: excelText(row.iban ?? ""),
-          name: row.nameEn,
-          base: money(basic),
-          bonus: money(bonus),
-          advances: money(advances),
-          deductions: money(deductions),
-          net: money(net),
-        };
-      }),
+      rows: salaryReport.rows.map((row) => ({
+        code: row.employeeCode,
+        iqama: excelText(row.iqama),
+        bankCode: row.bankCode,
+        iban: excelText(row.iban),
+        name: row.name,
+        base: money(row.base),
+        bonus: money(row.bonus),
+        advances: money(row.advances),
+        deductions: money(row.deductions),
+        net: money(row.net),
+      })),
+    });
+  }
+
+  useRegisterPageExport(() => {
+    if (!salaryReport || salaryReport.rows.length === 0) return null;
+    return {
+      title: t.payroll.reportTitle,
+      filename: salaryReport.filename,
+      subtitle: `${periodLabel} · ${t.payroll.reportFormula}`,
+      orientation: "landscape",
+      summary: [
+        { label: t.payroll.reportHeadcount, value: String(salaryReport.totals.headcount) },
+        { label: t.payroll.base, value: money(salaryReport.totals.base) },
+        { label: t.payroll.bonus, value: money(salaryReport.totals.bonus) },
+        { label: t.payroll.advances, value: money(salaryReport.totals.advances) },
+        { label: t.payroll.deductions, value: money(salaryReport.totals.deductions) },
+        { label: t.payroll.net, value: money(salaryReport.totals.net) },
+      ],
+      columns: [
+        ...salaryReportExportColumns({
+          code: "Employee ID",
+          name: t.payroll.employee,
+          iqama: "Iqama/ID",
+          bankCode: "Bank Code",
+          iban: "IBAN",
+          base: t.payroll.base,
+          bonus: t.payroll.bonus,
+          advances: t.payroll.advances,
+          deductions: t.payroll.deductions,
+          net: t.payroll.net,
+        }),
+      ].map((column) =>
+        ["base", "bonus", "advances", "deductions", "net"].includes(column.key)
+          ? { ...column, align: "right" as const }
+          : column,
+      ),
+      rows: salaryReportExportRows(salaryReport).map((row) => ({
+        ...row,
+        iqama: excelText(String(row.iqama ?? "")),
+        iban: excelText(String(row.iban ?? "")),
+      })),
+      totals: {
+        code: t.payroll.reportTotals,
+        name: String(salaryReport.totals.headcount),
+        base: money(salaryReport.totals.base),
+        bonus: money(salaryReport.totals.bonus),
+        advances: money(salaryReport.totals.advances),
+        deductions: money(salaryReport.totals.deductions),
+        net: money(salaryReport.totals.net),
+      },
+      notes: [t.payroll.reportFormula],
     };
   });
 
   const mudadGaps = mudadIncomplete(rows);
+  const totals = salaryReport?.totals;
 
   return (
     <div className="space-y-4">
@@ -483,17 +597,58 @@ export function PayrollScreen({ initialYear, initialMonth }: PayrollScreenProps)
             {t.payroll.generate}
           </button>
         </div>
-        <div className="flex items-end">
+        <div className="flex flex-wrap items-end gap-2">
+          <button
+            type="button"
+            onClick={() => void downloadReportPdf()}
+            disabled={!totals || totals.headcount === 0 || reporting}
+            className="min-h-11 flex-1 rounded-xl bg-[var(--erp-primary)] px-3 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {reporting ? t.common.loading : t.payroll.reportPdf}
+          </button>
+          <button
+            type="button"
+            onClick={downloadExcel}
+            disabled={!totals || totals.headcount === 0}
+            className="min-h-11 rounded-xl border border-[var(--erp-border)] px-3 text-sm font-semibold text-slate-700 disabled:opacity-60"
+          >
+            {t.payroll.exportExcel}
+          </button>
           <button
             type="button"
             onClick={downloadCsv}
-            disabled={rows.length === 0}
-            className="min-h-11 w-full rounded-xl border border-[var(--erp-border)] px-4 text-sm font-semibold text-slate-700 disabled:opacity-60"
+            disabled={!totals || totals.headcount === 0}
+            className="min-h-11 rounded-xl border border-[var(--erp-border)] px-3 text-sm font-semibold text-slate-700 disabled:opacity-60"
           >
             {t.payroll.exportCsv}
           </button>
         </div>
       </div>
+
+      {totals && totals.headcount > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          {(
+            [
+              [t.payroll.reportHeadcount, String(totals.headcount)],
+              [t.payroll.base, money(totals.base)],
+              [t.payroll.bonus, money(totals.bonus)],
+              [t.payroll.advances, money(totals.advances)],
+              [t.payroll.deductions, money(totals.deductions)],
+              [t.payroll.net, money(totals.net)],
+            ] as const
+          ).map(([label, value]) => (
+            <div
+              key={label}
+              className="rounded-xl border border-[var(--erp-border)] bg-white px-4 py-3"
+            >
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                {label}
+              </p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{value}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {error ? (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
