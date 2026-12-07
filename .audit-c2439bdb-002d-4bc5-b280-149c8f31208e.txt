@@ -1,0 +1,97 @@
+﻿# ShehryBiz admin functional audit (read-only)
+
+Scope: `src/app/(admin)/{expenses,stakeholders,alerts}/**` and matching `src/features/{expenses,stakeholders,alerts-approvals}/**`.
+
+**Passing checks:** Expiry thresholds in `src/lib/expiry.ts` match spec (red &lt;0, orange 0–3, yellow 4–15, green &gt;15) with unit tests in `expiry.test.ts`. Stakeholder ledger uses fixed amounts only (no % UI/API); balance = Capital + Investment − Drawing − Payout (`calc.ts`). Expense categories/methods align with DB CHECK constraints. Soft-delete + `deleted_at` filters match dashboard cash totals. Export toolbar is wired on all three pages via `useRegisterPageExport`.
+
+---
+
+## Critical / High
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **High** | `src/features/expenses/expense-form-dialog.tsx:108-111` + `src/features/expenses/api.ts:167-168` + `src/i18n/en.ts:383` / `ar.ts:384` | UI accepts **amount = 0** (`parsed < 0` only); `saveExpense` and DB (`expenses_amount_positive`) require **&gt; 0**. User sees generic `saveError`, not `amountInvalid`. | Align validation: reject `<= 0` in the form and change copy to “greater than zero” (match advances/handover). |
+| **High** | `src/features/expenses/admin-expenses.tsx:255-256` + `src/features/expenses/api.ts:125-127` + `src/i18n/en.ts:347` / `ar.ts:349` | Placeholder promises search by **shop** and **date**; query only `ilike`s `notes`, `category`, `payment_method`. Shop is filter-only; dates use separate fields—not text search. Misleading empty states and “dead” search behavior. | Extend API (e.g. join `stores` for `name_en`/`name_ar`/`store_code`, optional date substring) or fix placeholders to “notes, category, payment method”. |
+
+---
+
+## Medium
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **Medium** | `src/features/expenses/admin-expenses.tsx:146-175` | Print/PDF/Excel subtitle/summary uses hardcoded English (`"Rows"`, `"Totals"`, `"Filters:"`, `"store"`, `"date range"`, `"search"`). Breaks bilingual rule on EN↔AR toggle. | Move strings to `t.expenses.export*` / `t.common` and build subtitle from translations. |
+| **Medium** | `src/features/expenses/api.ts:125-127` + `labels.ts` | In **Arabic**, users search translated labels (e.g. “إيجار”) but DB stores English enums (`Rent`, `Cash`). Category/method text search fails in RTL. | Search via mapped English values from current locale, or store searchable normalized fields. |
+| **Medium** | `src/features/stakeholders/stakeholders-screen.tsx:127-133` | Export **shops** column is `associated_store_ids.join(", ")` → raw UUIDs in Excel/PDF. Unusable for accountants. | Resolve IDs through `shopMap` (same as `shopNames()`) for export rows. |
+| **Medium** | `src/features/stakeholders/ledger-panel.tsx:241-248` | **Delete transaction** is one click, no confirm; immediate soft-delete. Easy accidental ledger corruption. | Add confirm dialog (mirror expense archive) or undo toast. |
+| **Medium** | `src/features/expenses/admin-expenses.tsx:182-194` + `api.ts:210-220` | **Archive expense** sets `deleted_at` only; **no `deleteR2Object` on `receipt_key`**. Orphan private R2 objects vs project rule to delete old keys on renewal/removal. | On archive (and optional admin purge), delete receipt key when present. |
+| **Medium** | `src/features/alerts-approvals/expiry-alerts-screen.tsx:33-48` | Alerts load **once on mount**; no refresh/revalidate. Edits on Employees/Shops/Vehicles elsewhere leave stale list, counts, and exports until full page reload. | Refetch on `visibilitychange`, interval, or manual Refresh; tie export effect to same data source. |
+| **Medium** | `src/features/alerts-approvals/expiry-alerts-screen.tsx:50-69` + `alerts-api.ts:38-156` | Mount runs **two full scans** (`listExpiryAlerts` + `listExpiryAlertsForExport` → same query twice). Slower load; export can disagree if races occur. | Single fetch → `setRows` + `sliceForExport(rows)`. |
+| **Medium** | `src/features/alerts-approvals/alerts-api.ts:71-72,93-94` + `expiry-alerts-screen.tsx:77-79` | Alert labels always **`name_en`**; RTL/`name_ar` ignored for employees and shops. Arabic admins see English names on cards and exports. | Use `dir`/locale like other admin lists (`dir === "rtl" && name_ar ? name_ar : name_en`). |
+| **Medium** | `src/features/alerts-approvals/expiry-alerts-screen.tsx:77-79` | Search includes raw `docLabelKey` (`docSaudiId`), not translated `t.alerts.docSaudiId`. Searching “Iqama” / “إقامة” often fails. | Search `docLabel(row.docLabelKey)` plus codes/names. |
+| **Medium** | `src/features/alerts-approvals/alerts-api.ts:117-122` | Vehicle rows link to **`/vehicles`** (list), not a vehicle record. “Dead” navigation vs employee/shop deep links. | Use vehicle detail route if it exists, or `?highlight=` query on list. |
+| **Medium** | `src/app/(admin)/layout.tsx:29-36` + `expiry-alerts-screen.tsx:154-156` | **Duplicate `<h1>`**: topbar `t.admin.menu.alerts` + in-page `t.alerts.title`. A11y/SEO noise. | Use `<h2>` + subtitle in screen, or drop in-page title. |
+| **Medium** | `src/features/stakeholders/stakeholders-screen.tsx:116-137` | Toolbar exports **partner directory only**; **ledger balances/transactions** not exportable while open (fixed-amount accounting is in the modal). Gap vs “output on every page” for finance use. | Register export override when `ledger` open, or add ledger CSV from `listTransactions`. |
+
+---
+
+## Low
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **Low** | `src/features/expenses/expense-form-dialog.tsx:183` | **Admin edit** locks `store_id` (`disabled` when `expense` set); DB trigger allows admin to change store. Mis-assigned expenses need archive + recreate. | Enable shop select for admin edits only. |
+| **Low** | `src/features/expenses/admin-expenses.tsx:218-240` | No validation when **from &gt; to**; empty list with no explanation. | Swap dates or show `t.common.invalidDateRange`. |
+| **Low** | `src/features/expenses/admin-expenses.tsx:280-344` | List cards omit **notes** (export includes them). Admins must export to read notes. | Show truncated notes on card. |
+| **Low** | `src/features/alerts-approvals/alerts-api.ts:120` | `entityCode` for vehicles is **model**, not plate; “ID” column in export is misleading. | Prefer `plate_en`/`plate_ar` or `store_code`-style code. |
+| **Low** | `src/features/stakeholders/api.ts:211-239` | DB has no `amount > 0` CHECK on `stakeholder_transactions`; app validates &gt; 0. Defense-in-depth gap only. | Add migration CHECK; keep client validation. |
+| **Low** | `src/features/expenses/admin-expenses.tsx:316-318` | Legacy rows with null `payment_method` show **"—"**; form always requires a method on new saves. | Optional backfill or “Unknown” i18n label. |
+| **Low** | `src/i18n/en.ts:352-355` | **deleteTitle/deleteBody** unused (UI uses archive strings). Dead copy, not a runtime bug. | Remove or alias to archive keys. |
+
+---
+
+## Expenses — action map
+
+| Control | Wired? | Notes |
+|---------|--------|-------|
+| Shop / date filters | Yes | PostgREST filters |
+| Search input | Partial | See High rows |
+| Add / Edit modal | Yes | Receipt retry flow OK |
+| Archive + confirm | Yes | No R2 cleanup |
+| Pagination | Yes | |
+| Print/PDF/Excel/CSV | Yes | EN hardcoding in summary |
+
+---
+
+## Stakeholders — action map
+
+| Control | Wired? | Notes |
+|---------|--------|-------|
+| Search / Add / Edit / Archive | Yes | |
+| Ledger open / add txn | Yes | Fixed amounts; no % |
+| Delete txn | Yes | No confirmation |
+| Pagination | Yes | |
+| Export | Yes | UUID shop column |
+
+**Accounting:** `ledgerBalance` and `addTransaction` (`Math.abs` amount) match fixed-amount ledger; no percentage fields in UI or API.
+
+---
+
+## Expiry alerts — action map
+
+| Control | Wired? | Notes |
+|---------|--------|-------|
+| Tone filters + counts | Yes | Matches `expiryTone` |
+| Kind filter / search | Partial | Search/doc i18n gaps |
+| Row links | Partial | Vehicles → list only |
+| Export (filtered) | Yes | `exportVisible` respects filters |
+| Refresh | **No** | Stale data risk |
+
+**4-color rule:** Implemented in `src/lib/expiry.ts:20-26`; UI uses `TONE_CLASS` on cards. Green (&gt;15d) items are included (not filtered out)—consistent with subtitle legend.
+
+---
+
+## React / i18n summary
+
+- **React:** No hooks rule violations found; modal focus via `useModalFocus`; list keys stable (`row.id` / composite alert id).
+- **i18n gaps:** Expense export strings; expense search placeholders vs behavior; Arabic category/method search; expiry names and document search; duplicate alerts heading.
+
+No code was modified in this audit. I can turn any row into a targeted fix PR if you want.

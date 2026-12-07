@@ -1,0 +1,124 @@
+﻿# Admin UI audit: i18n, export & print (read-only)
+
+## 1) Dictionary: `en.ts` vs `ar.ts`
+
+**Method:** Recursive key compare via `tsx` on `src/i18n/en.ts` and `ar.ts` for the namespaces you listed. `ar.ts` is typed as `Dictionary` from `en`, so TypeScript also enforces full-tree parity.
+
+| Namespace | Result |
+|-----------|--------|
+| `dashboard`, `employees`, `payroll`, `shops`, `vehicles`, `sales`, `cashHandover`, `billing`, `expenses`, `stakeholders`, `alerts`, `approvals`, `settings`, `common` | **No missing keys in AR**, no structure mismatches |
+| `printing` | **Not present** in `en.ts` (or `ar.ts`) |
+
+**Where print/export strings actually live:**
+
+- `toolbar.*` — Universal Output Toolbar (print/PDF/Excel/CSV/errors)
+- `labels.*` — Address label print dialog
+- `payroll.exportCsv`, `reportTitle`, `reportTotals`, etc.
+- `settings` — letterhead/watermark, commissions, etc.
+
+**Fix (info):** Either add a `printing` namespace and migrate strings, or document that `toolbar` + `labels` are the canonical print i18n (no AR gap today for those keys).
+
+---
+
+## 2) Hardcoded English (admin UI & export payloads)
+
+### Critical / High (Arabic UI or PDFs stay English)
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **High** | `src/features/printing/export-context.tsx:66–71` | **Direct Print** calls `window.print()` — no letterhead, watermark, or report layout. Conflicts with ERP rule that reports use institution margins + centered logo watermark. | Default print to same pipeline as PDF (hidden print doc / `react-to-print` on report template), or document Print as “screen only” and rename toolbar. |
+| **High** | `src/features/printing/report-chrome.tsx:18–34` | Watermark logo/text uses fixed `left: 26%` / `left: 14%`, not page-centered; **landscape** reports look offset vs “centered low-opacity logo” spec. | Center with `left: 50%`, `transform: translate(-50%, -50%)` (and mirror for RTL PDFs if needed). |
+| **High** | `src/features/payroll/payroll-screen.tsx:328–340, 363, 436` | Slip PDF / WhatsApp use `ENGLISH_MONTHS` while UI uses `t.payroll.month1…12` via `monthLabel` (263–267). Arabic users get English periods in slips and WA messages. | Use `monthLabel(String(periodMonth))` everywhere; remove `ENGLISH_MONTHS`. |
+| **High** | `src/features/payroll/payroll-screen.tsx:398–402, 500–509, 537–541` | Salary report PDF (toolbar), Mudad Excel, and toolbar export columns use literals (`"Employee ID"`, `"Basic Salary"`, …) instead of `t.employees.code`, `t.payroll.base`, etc. | Pass `t` labels into `downloadSalaryReportPdf`, `salaryReportExportColumns`, and Mudad Excel columns. |
+| **High** | `src/features/payroll/salary-report.ts:5–14` | Mudad CSV headers fixed English (banking file may need English, but UI-provided exports should still respect locale or be explicitly “Mudad EN only”). | Add i18n for UI-facing exports; keep EN constant only if Mudad spec requires it. |
+| **Medium** | `src/features/printing/report-chrome.tsx:206–210, 239–245` | PDF footer/letterhead: `VAT`, `CR`, `Generated`, `Page X of Y` always English. | Add `toolbar`/`printing` keys; use `lang` in `downloadPdf` / `ReportFooter`. |
+| **Medium** | `src/features/billing/admin-billing.tsx:447–449` | Bill cards show raw `bill.payment_method` and `bill.payment_status` (`Card`, `Credit`, `unpaid`) in UI — not `t.billing.method*`. | Map enums through existing billing i18n (as in `store-add-bill.tsx`). |
+| **Medium** | `src/features/billing/admin-billing.tsx:375–376` | Bill **export** rows use raw `payment_method` / `payment_status`. | Same label helpers as UI. |
+| **Medium** | `src/features/employees/employees-screen.tsx:154` | Export emits raw `employment_status` (`active`, …) while cards use `t.employees.active` / `statusTerminated` (`employee-card.tsx:103–108`). | Map status in export rows. |
+| **Medium** | `src/features/vehicles/vehicles-screen.tsx:138` | Export emits raw `row.status`; cards use `t.vehicles.statusActive/Inactive` (`vehicle-card.tsx:76–81`). | Map in export. |
+| **Medium** | `src/features/settings-system/audit-panel.tsx:125–145` | Filter dropdowns show raw DB table names and `INSERT`/`UPDATE`/`DELETE`. | Add `t.settings.auditTables.*` and `t.settings.auditActions.*`. |
+| **Medium** | `src/features/sales/admin-sales.tsx:119` | Export shop column always `name_en`; UI respects RTL/`name_ar` (205). | Use same shop label helper as list UI. |
+| **Medium** | `src/features/expenses/admin-expenses.tsx:137` | Export shop always `name_en`. | Same as sales. |
+| **Medium** | `src/features/shops/shops-screen.tsx:108` | Export only `name_en` (no Arabic name column). | Add `nameAr` column or locale-aware name. |
+
+### Medium (export subtitles / totals / notes — PDF & Excel in Arabic mode)
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **Medium** | `src/features/dashboard/dashboard-screen.tsx:114, 131, 138–140` | Export subtitle, totals row label `"Totals"`, and cash formula note are English-only. | Use `t.dashboard.*` / `t.payroll.reportTotals` / new keys for subtitle and notes. |
+| **Medium** | `src/features/sales/admin-sales.tsx:130–132, 150, 158–160` | Filtered/subtitle, `"Totals"`, English footnote. | i18n keys + `t.payroll.reportTotals` or `common.totals`. |
+| **Medium** | `src/features/expenses/admin-expenses.tsx:154–156, 169` | `"row(s)"`, `"Filters: store, date range"`, `"Rows"`, `"Totals"`. | i18n with placeholders. |
+| **Medium** | `src/features/employees/employees-screen.tsx:132–136` | `"employee(s)"`, `"Filtered view"`, `"Employees"`. | i18n. |
+| **Medium** | `src/features/billing/admin-billing.tsx:638, 662–665` | VAT export subtitle and three English formula notes. | `t.billing.vatExport*` keys. |
+
+### Low (UI chrome)
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **Low** | `src/features/dashboard/charts-row.tsx:122`, `kpi-hero-row.tsx:88` | Hardcoded `SAR` on charts/KPIs. | `t.common.currencySar` or similar (optional). |
+| **Low** | `src/app/(admin)/employees/[id]/page.tsx:19`, `shops/[id]/page.tsx:19` | Suspense fallback `…` only. | `t.common.loading`. |
+
+**Screens that are largely i18n-clean for visible UI:** Dashboard sections (`payment-method-grid`, `recon-table`, `expiry-workforce-row`), most list screens’ chrome, cash handover admin panel (`t.cashHandover.*`).
+
+---
+
+## 3) Printing stack & `useRegisterPageExport`
+
+### Architecture
+
+- Registration: `src/features/printing/export-context.tsx` — single handler per route; PDF uses `pdf.tsx` + `report-chrome.tsx` + `resolveReportBrand` (letterhead mm, watermark opacity).
+- **Letterhead padding** (`report-standard.ts:48–50`, `report-chrome.tsx:251–255`) increases page padding but **still renders** `ReportLetterhead` — fine for digital PDFs; awkward if `letterhead_top_mm` is meant to reserve **blank** pre-printed stationery only.
+
+### Watermark / letterhead bugs
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **High** | `report-chrome.tsx:18–34` | Watermark not centered; spec asks centered logo. | Center positioning; optional separate opacity from default `0.08` in styles (opacity override is applied correctly at 182). |
+| **Medium** | `report-chrome.tsx:195–227` + institution mm | No “digital header off” mode — physical letterhead users get double branding. | Setting flag: padding-only vs full digital letterhead. |
+| **Medium** | `formatReportGeneratedAt` in `report-standard.ts:61–65` | Stamp always `UTC` English format. | Locale-aware formatting from `lang`. |
+
+### Missing export columns / wrong data
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **Medium** | `src/features/vehicles/vehicles-screen.tsx:120–138` | UI shows Fahas & operating card expiry (`vehicle-card.tsx:109–110`); export omits them (and `plate_ar`). | Add columns matching card/detail. |
+| **Medium** | `src/features/stakeholders/stakeholders-screen.tsx:132` | Export `shops` is raw UUID list, not shop names (UI uses `shopNames()`). | Export resolved names. |
+| **Low** | `src/features/billing/admin-billing.tsx:153` | Companies export uses `t.billing.companySearch` as header for **code** column. | Use `t.billing.companyCode` or similar. |
+
+### Pages without `useRegisterPageExport` (toolbar shows “nothing to export”)
+
+| Severity | Route / component | Impact | Fix |
+|----------|-------------------|--------|-----|
+| **High** (policy) | Settings: Institution, Commissions, Labels, ID cards, Health, Automation (`settings-screen.tsx:61–69`) | Universal toolbar on Settings but export only on Users / Audit / Trash when those tabs mount. | Register per-tab exports (e.g. institution snapshot, commission table, automation log). |
+| **Medium** | `employees/[id]`, `shops/[id]` | Detail pages have no registration; profile PDFs are separate buttons only (`employee-details.tsx`). | Register profile summary table or wire Print to existing PDF helpers. |
+| **Medium** | Sales: `AdminReconPanel` (`admin-sales.tsx` + `admin-recon-panel.tsx`) | Page exports **daily sales list** only; cash reconciliation block on same page is not exportable via toolbar. | Second registration when recon focused, or merge recon into export table. |
+| **Medium** | Stakeholders: `LedgerPanel` modal | Ledger transactions not exportable via toolbar while modal open. | `useRegisterPageExport` inside ledger when open. |
+| **Medium** | `src/features/settings-system/audit-panel.tsx:74–90` | Export is **current page only** (25 rows), not filtered full result set. | `listAuditLogsForExport` pattern like other admin lists. |
+
+### Pages **with** registration (reference)
+
+Dashboard, employees list, payroll, shops, vehicles, sales (sales rows), billing (per tab), expenses, stakeholders list, alerts, approvals, settings users/audit/trash — all call `useRegisterPageExport`.
+
+---
+
+## 4) Dashboard: export & print
+
+| Severity | File:line | Impact | Fix |
+|----------|-----------|--------|-----|
+| **Medium** | `dashboard-screen.tsx:89–141` | Export registered but **only** `summary.cashRows` (6 columns) — no KPIs, payment mix, charts, expiry radar, or approvals. Print prints the **whole** dashboard via `window.print()`, which does not match PDF export content. | Align Print with export PDF or add `exportDashboardReport` with summary cards; extend `useRegisterPageExport` payload. |
+| **Medium** | Same, `:114, :131, :138–140` | English subtitle, totals, notes in Arabic mode. | i18n keys under `dashboard`. |
+| **Low** | `dashboard-screen.tsx:89–90` | While `summary` is null (loading), export returns `null` → toolbar “nothing to export”. | Optional skeleton registration or disable toolbar until loaded. |
+| **Low** | `globals.css:384–405` | Print CSS hides sidebar/topbar and forces white cards — OK for screen print; charts may still clip. | Accept or add print-specific dashboard layout. |
+
+---
+
+## 5) Recommended fix order
+
+1. **Print pipeline** — PDF/letterhead for toolbar Print, or clarify product behavior.
+2. **Watermark centering** + optional letterhead mode.
+3. **Centralize export i18n** — `totals`, subtitles, notes, payroll/Mudad column labels.
+4. **Enum labels** in billing/employees/vehicles exports and billing list UI.
+5. **Missing registrations** — Settings tabs, audit full export, sales recon, detail pages, stakeholder ledger.
+6. **Vehicles export columns** and stakeholder shop names in export.
+
+No code was changed in this audit. I can turn any section into a concrete patch plan or implementation if you want that next.

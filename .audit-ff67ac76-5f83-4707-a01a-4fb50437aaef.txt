@@ -1,0 +1,71 @@
+﻿# ShehryBiz Admin Functional Audit (Read-Only)
+
+## 1. Dashboard (`src/app/(admin)/dashboard/page.tsx`, `src/features/dashboard/**`)
+
+| Severity | Location | Issue | User impact | Recommended fix |
+|----------|----------|-------|-------------|-----------------|
+| **High** | `src/features/dashboard/api.ts` — `loadDashboard()` / `shopMaps()` + `cashRows` build (~L354–368) | **Period vs today mixed in store cash table:** `sales` / `expenses` are summed over `fromDate`→`toDate`, but `expected` / `handed` / `variance` / `locked` come from `getCashRecon(shop.id, input.today)` (single day). | With preset **Month** or **Week**, admins compare **month/week totals** to **today’s** expected cash and handover; variance/lock status mislead reconciliation decisions and exports. | Either scope recon columns to `today` only (and show period sales separately), or compute expected/handover for the selected period end date consistently. |
+| **High** | `src/features/dashboard/dashboard-screen.tsx` — `useRegisterPageExport` (~L89–141) | Export aggregates the same mismatched `cashRows` (period sales/expenses + today cash). | Printed/PDF/Excel “cash report” reinforces incorrect reconciliation totals. | Align export data with the same date scope fix as above. |
+| **Medium** | `src/features/dashboard/api.ts` — `loadDashboard()` (~L348–349) | **Store filter ignored for expiry:** `listExpiryAlerts()` is global while sales/expenses/people respect `storeId`. | Filtering one shop still shows company-wide expiry counts/previews; wrong operational picture per store. | Pass `storeId` into expiry fetch or filter alert rows client-side by store. |
+| **Medium** | `src/features/dashboard/kpi-hero-row.tsx` + `api.ts` | KPI row mixes **period** gross (`periodSales`) with **today** cash hero (`expectedCashTotal` / `cashVarianceTotal`). | Executives see inconsistent “one dashboard” story when period ≠ today. | Label KPIs explicitly (“Today cash” vs “Period sales”) or align calculations. |
+| **Low** | `src/features/dashboard/dashboard-screen.tsx` — export (~L114–140) | Hardcoded English: `"Cash reconciliation by store…"`, `"Totals"`, VAT note string. | Arabic UI exports stay English. | Use `t.dashboard.*` keys. |
+| **Low** | `src/features/dashboard/dashboard-screen.tsx` (~L205–217) | On period/shop change, prior `summary` stays visible while `loading` is true (only empty state shows spinner). | Brief stale numbers after filter change. | Clear `summary` on fetch start or show overlay while reloading. |
+
+---
+
+## 2. Employees & Payroll (`src/app/(admin)/employees/**`, `src/features/employees/**`, `src/features/payroll/**`)
+
+### Employees list / forms / details
+
+| Severity | Location | Issue | User impact | Recommended fix |
+|----------|----------|-------|-------------|-----------------|
+| **High** | `src/features/employees/api.ts` — `saveEmployee()` (~L243–248) | **New admin insert always sets `approval_status: "pending"`** (no auto-approve path). | Admin “Add Employee” creates records that **won’t appear in payroll generate** (`approval_status = 'approved'` required in `payroll/api.ts` `listEligibleEmployees`) until Approvals + salary RPC. Easy to think hire is complete. | On admin insert, set `approved` via `approve_employee_with_salary` or add admin-only branch + salary prompt. |
+| **Medium** | `src/features/employees/employee-card.tsx` (~L100–119) | Card shows **employment** status only; **`approval_status` not surfaced**. | Pending/rejected hires can show **Active** while not payroll-eligible. | Badge for `approval_status`; filter on list. |
+| **Medium** | `src/features/employees/employee-details.tsx` (~L171–179) | Detail header always `employee.name_en` (ignores RTL display name). | Arabic admins see wrong primary name on profile. | Mirror card logic (`dir === "rtl"` && `name_ar`). |
+| **Low** | `src/features/employees/employees-screen.tsx` — export (~L132–137, L154) | Hardcoded `"Employees"`, `"Filtered view"`; export `status` is raw enum (`active`/`inactive`). | Arabic exports / unreadable status labels. | i18n keys + `t.employees.status*`. |
+| **Low** | `src/features/employees/id-card-dialog.tsx` — `buildCardInput()` (~L120–121) | ID card PDF/print uses `name_en` only. | Arabic name omitted on printed ID. | Use display name by `dir`. |
+| **Low** | `src/features/employees/employee-dialogs.tsx` — `onJobSelect()` (~L101) | `window.prompt` for new job role. | Poor UX on mobile; no i18n validation. | Inline modal input. |
+
+**Dead actions / stubs:** Card actions (WhatsApp, email, edit, details, ID card, archive), filters, pager, labels, payroll link — **handlers and routes verified** (`/employees/[id]`, `/employees/payroll`, `/approvals`). No empty `onClick` stubs found.
+
+**CRUD vs DB:** Employee column set in `api.ts` matches schema (`employees` + `bank_code` migration `008`). Soft-delete via `deleted_at`. IBAN check `^SA\d{22}$` aligns with KSA pattern.
+
+---
+
+### Payroll (`src/features/payroll/payroll-screen.tsx`, `api.ts`, `salary-report.ts`)
+
+| Severity | Location | Issue | User impact | Recommended fix |
+|----------|----------|-------|-------------|-----------------|
+| **High** | `src/features/payroll/payroll-screen.tsx` — `generate()` (~L200–218) | After **Generate**, rows **not in current eligible set are kept** (`extras = current.filter(!draftIds)`). `listSavedPayroll` does not filter by employment status. | Terminated/inactive employees with old month rows **remain editable/savable** after regenerate. | Drop extras not in `drafts` or filter `savePayroll` to eligible employees only. |
+| **Medium** | `src/features/payroll/payroll-screen.tsx` — `beginPeriodChange()` + `useEffect` (~L175–173, L157–158) | If year input becomes invalid (`periodReady === false`), effect **returns without `setLoading(false)`** after `beginPeriodChange` set loading true. | UI can **spin forever** after clearing/editing year. | In effect: `if (!periodReady) { setLoading(false); return; }`. |
+| **Medium** | `src/features/payroll/salary-report.ts` — `buildMudadCsv()` (~L130–145); test `salary-report.test.ts` L143–145 | **Mudad “Deductions” column omits advances** (only `deductions`; net still subtracts advances). | Bank/Mudad file may show **Deductions + Net inconsistent** with internal payroll when advances > 0. | Map `advances + deductions` into Mudad deductions column if required by upload spec (confirm with Mudad). |
+| **Medium** | `src/features/payroll/payroll-screen.tsx` — PDF/Excel/CSV/WhatsApp (~L328–510, L434–447) | Many **hardcoded English** labels (`"Employee ID"`, `"Iqama/ID"`, `ENGLISH_MONTHS`, WhatsApp body in `notification-logs.ts`). | Arabic payroll exports/notifications stay English. | Use `t.payroll.*` / localized month names. |
+| **Low** | `src/app/(admin)/employees/payroll/page.tsx` (~L20) | Suspense fallback `"…"` not translated. | Minor i18n gap. | Use `t.common.loading`. |
+
+**Accounting checks (confirmed OK):** `netPay` = basic + bonus − advances − deductions (`calc.ts`); `savePayroll` rejects negatives and negative net (`api.ts` ~L206–217); advances summed with `deleted_at` filter; proration uses Riyadh period bounds; initial period = **previous calendar month** in Riyadh (`payroll/page.tsx` + `calc.ts`).
+
+**Exports:** Payroll report/Mudad/Excel scoped by store filter via `filterPayrollDrafts`; toolbar export capped implicitly by row count (no separate 2000 cap — all in-memory payroll rows). Employees/shops exports use `EXPORT_LIST_CAP` (2000) with truncation banner — **OK**.
+
+**Double-submit:** Save/generate/slip buttons use `saving` / `slippingId` disables — **OK**.
+
+---
+
+## 3. Shops (`src/app/(admin)/shops/**`, `src/features/shops/**`)
+
+| Severity | Location | Issue | User impact | Recommended fix |
+|----------|----------|-------|-------------|-----------------|
+| **Low** | `src/features/shops/shops-screen.tsx` — `LabelsDialog` mapping (~L215–223) | Shops passed as pseudo-employees (`store: null`); labels show shop name/code/category only. | Shop address labels **lack a second “store” line** (fine for shops; different from employee labels). | Optional `labels-for-shops` adapter if dual-line format needed. |
+| **Low** | `src/features/shops/shop-details.tsx` (~L70–72) | Detail title always `shop.name_en`. | RTL primary name not used on details header. | Same RTL display pattern as `ShopCard`. |
+
+**Otherwise:** Search, add/edit modal, archive, maps link, details route (`/shops/[id]`), export cap + truncation, CRUD payloads vs `stores` columns — **Checked — no confirmed functional breaks** beyond the low i18n/label notes above.
+
+---
+
+## Cross-cutting summary
+
+| Area | Confirmed bugs | Clean after fixes |
+|------|----------------|-------------------|
+| Dashboard | 2 High, 2 Medium, 2 Low | Recon date scoping is the critical fix |
+| Employees | 1 High, 1 Medium, several Low | Approval workflow on admin create |
+| Payroll | 1 High, 2 Medium, 2 Low | Generate row retention + loading edge case |
+| Shops | 0 High/Medium; 2 Low | Core CRUD OK |

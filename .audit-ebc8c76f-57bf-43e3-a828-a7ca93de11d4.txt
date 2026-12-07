@@ -1,0 +1,53 @@
+﻿## Functional audit: Approvals + Settings (Trash, Users, Automation)
+
+Read-only review of `src/app/(admin)/approvals/**`, `src/features/alerts-approvals/**`, `src/app/(admin)/settings/**`, and `src/features/settings-system/**` against migrations and ops docs.
+
+### Findings (Severity | file:line | impact | fix)
+
+| Severity | Location | Impact | Fix |
+|----------|----------|--------|-----|
+| **High** | `src/features/settings-system/governance-api.ts:143-156` | Trash **restore** for `user_profiles` only sets `deleted_at: null`. Archive (`api.ts` via route `PATCH` archive) also sets `is_active: false`, so “restored” users still fail auth on next request (`src/proxy.ts:50-52`). | On user restore, set `is_active: true` (or confirm reactivation in the restore dialog). |
+| **High** | `src/app/api/admin/users/route.ts:140-149, 245-252` | `assigned_store_id` is not checked against an **active** shop. FK allows archived stores; store users can be assigned to trashed shops and lose store-scoped RLS. | Before POST/PATCH, require `stores.id` with `deleted_at IS NULL` (reuse `list_transfer_shop_options` logic or a small RPC). |
+| **Medium** | `src/features/settings-system/governance-api.ts:127-136` | `stakeholder_transactions` are soft-deleted in app code (`src/features/stakeholders/api.ts:242-252`) and migration `017`, but **not** in Trash → no restore path. | Add to `listTrashItems` + `tableLabel`, or document as out of scope. |
+| **Medium** | `src/features/settings-system/audit-panel.tsx:74-91` | Export toolbar exports only the **current page** (~25 rows), not all rows matching filters. | Fetch-all-for-export (like `listUsersForExport`) while respecting filters. |
+| **Medium** | `src/features/settings-system/governance-api.ts:51-55` | Audit `fromDate`/`toDate` use UTC `Z` bounds, misaligning with KSA business days (`012_accounting_ksa_dates_cron.sql`). | Use Riyadh day bounds (e.g. `+03:00` or shared date helpers). |
+| **Medium** | `governance-api.ts:81-140`, `trash-panel.tsx:119-124` | Trash: 50 rows/table, max 100 combined; `TRASH_LIST_CAP` (50) warning does not reflect real truncation. | Paginate or raise caps; show honest “showing X of Y”. |
+| **Medium** | `approvals-screen.tsx:307-310`, `user-dialogs.tsx:114-117` | Backdrop click closes dialogs during save (only Escape respects `busy` in `use-modal-focus.ts`). | Block `onClose` on backdrop while `saving` (as `trash-panel.tsx:165-167`). |
+| **Medium** | `automation-panel.tsx:110-115` | Failed manual jobs always show `t.settings.automationRunError`; API `error`/`detail` dropped. | Parse JSON on `!response.ok` and display server message. |
+| **Low** | `labels-panel.tsx:50-56`, `api.ts:246-264` | `name_highlight_style` persisted but **no UI** to change it (note only). | Add field or stop exposing in settings. |
+| **Low** | `id-card-templates-panel.tsx`, `id-card-templates-api.ts` | `back_background_key` never managed in UI. | Back upload or hide from admin surface. |
+| **Low** | `audit-panel.tsx:13-25` | Table filter omits audited entities from `007_governance_audit_expand.sql` (e.g. settings tables). | Extend `ENTITY_TABLES`. |
+| **Low** | `automation-panel.tsx:165`, `user-dialogs.tsx:219-220` | Log table shows raw `job_name`; language select labels hardcoded. | i18n map for jobs and language options. |
+
+### Spotlight checks (requested)
+
+**User create without logout** — **OK (Info)**  
+`POST /api/admin/users` uses `createAdminClient()` with `persistSession: false` (`src/lib/supabase/admin.ts:15-17`). Admin browser session is unchanged; not client `signUp`.
+
+**Shop assign for `store_user`** — **UI OK, server gap**  
+Dropdown uses `list_transfer_shop_options` (`api.ts:58-62`, migration `011`). Server does not reject inactive/deleted store IDs (see High above). Orphan-shop UX in `user-dialogs.tsx:43-50` is handled.
+
+**Trash restore / purge** — **Restore partial; no purge**  
+Restore: `restoreTrashItem` (`governance-api.ts:143-156`) — user `is_active` bug above. **Purge**: not implemented; `trashSubtitle` and README describe restore-only — not a dead button, intentional scope.
+
+**Automation cron** — **Wired; ops-dependent (Info)**  
+- Manual: `automation-panel.tsx` → `GET/POST /api/admin/automation/run` (SMTP/Drive gating in `run/route.ts:119-148`).  
+- Unattended: `cron-http.ts` + `vercel.json` (`keep_alive`); hourly `job=schedule` expects external caller (`src/lib/ops/README.md`).  
+- Health shows `keep_alive` from `system_automation_logs` (`health-panel.tsx`, `009_keep_alive_cron.sql`).  
+UI does not run `schedule`/`keep_alive` manually — by design; misconfig surfaces as disabled job buttons or empty health timestamps.
+
+### Approvals page summary
+
+`approvals-screen.tsx` + `employees/api.ts:341-438`: tabs, pager, export cap, `approve_employee_with_salary` RPC (`013`), reject with `approval_status = 'pending'` guard — consistent with RLS/triggers. No dead actions on Review / Approve / Reject / Close. Export always includes `reason` column (empty off rejected tab). No navigation to employee detail (UX gap only).
+
+### Settings tabs spot-check
+
+| Tab | CRUD / DB | Notes |
+|-----|-----------|--------|
+| Users | API + RLS | Create/update/archive live; see High issues |
+| Institution / Labels / ID cards | Admin RLS on settings tables | Save paths match schema; duplicate-row risk if multiple `limit(1)` rows exist historically (edge) |
+| Commissions | `sales_payment_methods` | Matches seeded methods in `002`; per-row save works |
+| Audit | `audit_logs` admin SELECT | Filters work; export/date issues above |
+| Trash | Client UPDATE | Restore works except user `is_active`; missing stakeholder txns |
+| Health | Counts + storage API | Aligns with governance-api |
+| Automation | Logs + manual jobs | Cron documented; error messaging weak |
